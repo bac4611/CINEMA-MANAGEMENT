@@ -13,7 +13,8 @@ Cache chi tiết phim `service/home/MovieInformationCache.java` vẫn dùng Caff
 
 Đã bổ sung [Redis cache layout ghế và lịch chiếu](theater-cache.md) cho `/booking`,
 trang chọn ghế và phần lịch chiếu trên trang chi tiết phim. Metadata chi tiết phim
-tiếp tục dùng Caffeine; đánh giá và trạng thái ghế vẫn đọc mới từ SQL Server.
+tiếp tục dùng Caffeine; [đánh giá công khai được cache theo trang](movie-review-cache.md),
+trạng thái ghế vẫn đọc mới từ SQL Server.
 
 ## Chạy và kiểm thử
 

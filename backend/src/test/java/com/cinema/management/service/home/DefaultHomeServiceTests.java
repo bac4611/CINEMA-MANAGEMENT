@@ -42,7 +42,9 @@ class DefaultHomeServiceTests {
                 new MovieInformationCache(movies, directors, casts, "maximumSize=1000,expireAfterWrite=15m"),
                 reviews, users, new com.cinema.management.service.cache.theater.ShowtimeCache(showtimes,
                         new org.springframework.cache.support.NoOpCache("booking-schedule"),
-                        new org.springframework.cache.support.NoOpCache("movie-schedule")));
+                        new org.springframework.cache.support.NoOpCache("movie-schedule")),
+                new com.cinema.management.service.cache.movie.MovieReviewCache(reviews,
+                        new org.springframework.cache.support.NoOpCacheManager()));
     }
 
     @Test
@@ -220,7 +222,7 @@ class DefaultHomeServiceTests {
         verify(movies).findDetailsById(9);
         LocalDate today = LocalDate.now();
         verify(showtimes).findMovieSchedule(9, today, today.plusDays(7));
-        verify(reviews).findByMovieMovieIdAndParentReviewIsNullAndStatusAndRatingIsNotNullOrderByCreatedAtDesc(9, "Visible");
+        verify(reviews).findRatingTotalsByMovieIds(List.of(9), "Visible");
         verifyNoInteractions(genres);
         verifyNoMoreInteractions(movies, reviews, showtimes);
     }

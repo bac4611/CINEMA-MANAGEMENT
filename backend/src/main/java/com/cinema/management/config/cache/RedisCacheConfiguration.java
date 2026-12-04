@@ -1,12 +1,14 @@
 package com.cinema.management.config.cache;
 
 import com.cinema.management.service.cache.movie.MovieCatalogCache.CatalogSnapshot;
+import com.cinema.management.service.cache.movie.MovieReviewCache.ReviewSnapshot;
 import com.cinema.management.service.cache.theater.SeatLayoutCache.LayoutSnapshot;
 import com.cinema.management.service.cache.theater.ShowtimeCache.BookingSnapshot;
 import com.cinema.management.service.cache.theater.ShowtimeCache.MovieSnapshot;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
-import org.springframework.cache.support.NoOpCache;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheManager;
@@ -53,9 +55,22 @@ public class RedisCacheConfiguration {
         return createStore(connectionFactory, json, enabled, ttl, prefix, "movie-schedule", MovieSnapshot.class);
     }
 
+    @Bean("movieReviewCacheManager")
+    public CacheManager movieReviewCacheManager(RedisConnectionFactory connectionFactory, ObjectMapper json,
+            @Value("${cinema.cache.reviews.enabled:true}") boolean enabled,
+            @Value("${cinema.cache.reviews.ttl:60s}") Duration ttl,
+            @Value("${cinema.cache.redis-prefix:cinema:local:v1:}") String prefix) {
+        return createManager(connectionFactory, json, enabled, ttl, prefix, "movie-reviews", ReviewSnapshot.class);
+    }
+
     private <T> Cache createStore(RedisConnectionFactory connectionFactory, ObjectMapper json, boolean enabled,
                                   Duration ttl, String prefix, String name, Class<T> type) {
-        if (!enabled) return new NoOpCache(name);
+        return createManager(connectionFactory, json, enabled, ttl, prefix, name, type).getCache(name);
+    }
+
+    private <T> CacheManager createManager(RedisConnectionFactory connectionFactory, ObjectMapper json, boolean enabled,
+                                  Duration ttl, String prefix, String name, Class<T> type) {
+        if (!enabled) return new NoOpCacheManager();
         if (ttl.isNegative() || ttl.isZero()) {
             throw new IllegalArgumentException(name + " cache TTL must be positive");
         }
@@ -70,7 +85,6 @@ public class RedisCacheConfiguration {
         // and Redis failures are observable by the database fallback/error handling.
         var writer = RedisCacheWriter.create(connectionFactory, options -> options.immediateWrites()
                 .batchStrategy(BatchStrategies.scan(1000)));
-        return RedisCacheManager.builder(writer).cacheDefaults(configuration).build()
-                .getCache(name);
+        return RedisCacheManager.builder(writer).cacheDefaults(configuration).build();
     }
 }

@@ -24,6 +24,8 @@ public class MovieViewModel {
     private int reviewCount;
     private MovieReviewSummaryViewModel reviewSummary = new MovieReviewSummaryViewModel();
     private List<MovieReviewViewModel> reviews = new ArrayList<>();
+    private int reviewPage = 1;
+    private int reviewTotalPages = 1;
     private List<ShowtimeChoiceViewModel> showtimes = new ArrayList<>();
     private String availableFormats = "2D";
     private Integer languageId;

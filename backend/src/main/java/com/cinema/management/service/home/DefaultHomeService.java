@@ -6,6 +6,8 @@ import com.cinema.management.model.viewmodel.booking.ShowtimeChoiceViewModel;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.movie.*;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
+import com.cinema.management.service.cache.movie.MovieReviewCache;
+import com.cinema.management.repository.movie.projection.PublicReviewData;
 import com.cinema.management.service.cache.theater.ShowtimeCache;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
@@ -27,19 +29,21 @@ public class DefaultHomeService implements HomeService {
     private final MovieCatalogCache movieCatalog;
     private final MovieInformationCache movieInformation;
     private final ReviewRepository reviews;
+    private final MovieReviewCache movieReviews;
     private final UserRepository users;
     private final ShowtimeCache showtimes;
 
     public DefaultHomeService(MovieRepository movies, MovieCatalogCache movieCatalog,
                               MovieInformationCache movieInformation,
                               ReviewRepository reviews, UserRepository users,
-                              ShowtimeCache showtimes) {
+                              ShowtimeCache showtimes, MovieReviewCache movieReviews) {
         this.movies = movies;
         this.movieCatalog = movieCatalog;
         this.movieInformation = movieInformation;
         this.reviews = reviews;
         this.users = users;
         this.showtimes = showtimes;
+        this.movieReviews = movieReviews;
     }
 
     @Override
@@ -98,16 +102,19 @@ public class DefaultHomeService implements HomeService {
     @Override
     @Transactional(readOnly = true)
     public Optional<MovieViewModel> getMovieDetails(int movieId) {
+        return getMovieDetails(movieId, 1);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MovieViewModel> getMovieDetails(int movieId, int reviewPage) {
         return movieInformation.get(movieId).map(movie -> {
             MovieViewModel model = mapMovie(movie);
-            List<Review> visibleReviews = reviews
-                    .findByMovieMovieIdAndParentReviewIsNullAndStatusAndRatingIsNotNullOrderByCreatedAtDesc(
-                            movieId, VISIBLE);
-            BigDecimal average = visibleReviews.isEmpty() ? BigDecimal.ZERO : visibleReviews.stream()
-                    .map(Review::getRating).reduce(BigDecimal.ZERO, BigDecimal::add)
-                    .divide(BigDecimal.valueOf(visibleReviews.size()), 2, RoundingMode.HALF_UP);
-            applyReviewSummary(model, average, visibleReviews.size());
-            model.setReviews(visibleReviews.stream().map(this::mapReview).toList());
+            var page = movieReviews.getReviews(movieId, reviewPage);
+            applyReviewSummary(model, page.averageRating(), page.totalRatings());
+            model.setReviews(page.reviews().stream().map(this::mapReview).toList());
+            model.setReviewPage(page.page());
+            model.setReviewTotalPages(page.totalPages());
             return model;
         });
     }
@@ -149,6 +156,7 @@ public class DefaultHomeService implements HomeService {
         try {
             reviews.saveAndFlush(review);
             movieCatalog.evictAfterCommit();
+            movieReviews.evictAfterCommit(movieId);
             return new ReviewResult(ReviewStatus.SUCCESS, movieId, "Đánh giá của bạn đã được gửi.");
         } catch (DataAccessException exception) {
             return new ReviewResult(ReviewStatus.PERSISTENCE_ERROR, movieId,
@@ -222,13 +230,13 @@ public class DefaultHomeService implements HomeService {
         return model;
     }
 
-    private MovieReviewViewModel mapReview(Review review) {
+    private MovieReviewViewModel mapReview(PublicReviewData review) {
         MovieReviewViewModel model = new MovieReviewViewModel();
-        model.setReviewId(review.getReviewId());
-        model.setRating(review.getRating());
-        model.setComment(review.getContent());
-        model.setCreatedAt(review.getCreatedAt());
-        model.setUserFullName(review.getUser() == null ? "COSMOS member" : review.getUser().getFullName());
+        model.setReviewId(review.reviewId());
+        model.setRating(review.rating());
+        model.setComment(review.content());
+        model.setCreatedAt(review.createdAt());
+        model.setUserFullName(review.userFullName() == null ? "COSMOS member" : review.userFullName());
         return model;
     }
 

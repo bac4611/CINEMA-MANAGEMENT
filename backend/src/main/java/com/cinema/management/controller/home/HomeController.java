@@ -36,13 +36,15 @@ public class HomeController {
     }
 
     @GetMapping("/movies/details/{id}")
-    public String detailsPath(@PathVariable int id, HttpServletRequest request, Model model) {
-        return details(id, request, model);
+    public String detailsPath(@PathVariable int id, @RequestParam(defaultValue = "1") int reviewPage,
+                              HttpServletRequest request, Model model) {
+        return details(id, reviewPage, request, model);
     }
 
     @GetMapping("/movies/details")
-    public String details(@RequestParam int id, HttpServletRequest request, Model model) {
-        var movie = home.getMovieDetails(id).orElseThrow(
+    public String details(@RequestParam int id, @RequestParam(defaultValue = "1") int reviewPage,
+                          HttpServletRequest request, Model model) {
+        var movie = home.getMovieDetails(id, reviewPage).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("movie", movie);
         var reviewForm = new MovieReviewFormViewModel();

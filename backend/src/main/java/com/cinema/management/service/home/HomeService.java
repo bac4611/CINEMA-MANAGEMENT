@@ -11,6 +11,7 @@ public interface HomeService {
     List<MovieViewModel> getHomeMovies();
     MovieCatalog getMovieCatalog();
     Optional<MovieViewModel> getMovieDetails(int movieId);
+    Optional<MovieViewModel> getMovieDetails(int movieId, int reviewPage);
     boolean isActiveUser(Integer userId);
     ReviewResult addReview(Integer userId, MovieReviewFormViewModel form);
     TicketPricingViewModel getTicketPricing();

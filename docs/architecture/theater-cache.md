@@ -27,7 +27,7 @@ service/cache/
 - `DefaultBookingService.buildBookingView()` lấy layout qua `SeatLayoutCache`.
   Ghế đang bị người khác giữ/đã bán và ghế của phiên hiện tại vẫn lấy từ database.
 - `DefaultHomeService` lấy lịch chiếu qua `ShowtimeCache` khi dựng trang chi tiết.
-  Metadata phim vẫn dùng Caffeine; đánh giá vẫn đọc từ database.
+  Metadata phim vẫn dùng Caffeine; [đánh giá được cache theo trang](movie-review-cache.md).
 
 Các payload là record/list bất biến, serialize JSON với kiểu gốc cụ thể để giữ
 `LocalDate`, `LocalDateTime`, `BigDecimal`; không lưu JPA entity hay ViewModel.
@@ -92,6 +92,8 @@ Với fixture integration test, số SQL ở request đọc lặp lại:
 | --- | --- | --- |
 | Lịch `/booking` có dữ liệu | 5 | 4 |
 | Trang chọn ghế | 3 | 2 |
-| Trang chi tiết, metadata Caffeine đã warm | 2 | 1 |
+| Trang chi tiết, toàn bộ cache nội dung đã warm | — | 0 |
 
 Đây là số truy vấn của fixture kiểm thử, không phải phép đo độ trễ production.
+Trang chi tiết ở bảng trên tính cả cache đánh giá mới. Các test riêng của cache
+lịch vẫn tắt cache đánh giá để kiểm tra độc lập, khi đó còn truy vấn review summary.

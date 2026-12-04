@@ -17,6 +17,8 @@ Giới thiệu dự án, website demo và tài liệu nghiệp vụ dành cho nh
   cấu hình, kiểm thử và kế hoạch mở rộng.
 - [Cache layout ghế và lịch chiếu](architecture/theater-cache.md): Redis cho
   `/booking`, trang chọn ghế và lịch chiếu trên trang chi tiết phim.
+- [Cache đánh giá công khai](architecture/movie-review-cache.md): phân trang và Redis
+  cho phần đánh giá trên trang chi tiết phim.
 
 ## GitHub Actions
 
