@@ -2,6 +2,7 @@ package com.cinema.management.repository.movie;
 
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.repository.movie.projection.MovieCardData;
+import com.cinema.management.repository.movie.projection.ChatbotMovieData;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
@@ -32,8 +33,11 @@ public interface MovieRepository extends JpaRepository<Movie, Integer> {
     @Query("select m from Movie m where m.movieId = :movieId")
     Optional<Movie> findDetailsById(@Param("movieId") Integer movieId);
 
-    @EntityGraph(attributePaths = {"movieGenres.genre"})
-    @Query("select distinct m from Movie m")
-    List<Movie> findAllForChatbot();
+    @Query("""
+            select new com.cinema.management.repository.movie.projection.ChatbotMovieData(
+                m.movieId, m.title, m.ageRating, m.duration, m.synopsis)
+            from Movie m order by m.movieId
+            """)
+    List<ChatbotMovieData> findChatbotMovieData();
 }
 

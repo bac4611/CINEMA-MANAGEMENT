@@ -44,7 +44,8 @@ class DefaultStaffServiceTests {
                 people, languages, countries, showtimes, rooms, seats, tickets, combos, payments,
                 mock(com.cinema.management.service.home.MovieInformationCache.class),
                 mock(com.cinema.management.service.cache.movie.MovieCatalogCache.class),
-                mock(com.cinema.management.service.cache.theater.ShowtimeCache.class));
+                mock(com.cinema.management.service.cache.theater.ShowtimeCache.class),
+                mock(com.cinema.management.service.cache.chatbot.ChatbotDataCache.class));
     }
 
     @Test

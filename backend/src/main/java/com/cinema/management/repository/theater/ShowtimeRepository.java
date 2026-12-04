@@ -4,6 +4,7 @@ import com.cinema.management.model.entity.theater.Showtime;
 import com.cinema.management.repository.theater.projection.MovieShowtimeData;
 import com.cinema.management.repository.theater.projection.BookingScheduleData;
 import com.cinema.management.repository.theater.projection.ShowtimeSelectionData;
+import com.cinema.management.repository.theater.projection.ChatbotShowtimeData;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +14,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ShowtimeRepository extends JpaRepository<Showtime, Integer> {
+    @Query("""
+            select new com.cinema.management.repository.theater.projection.ChatbotShowtimeData(
+                s.movie.movieId, s.startTime)
+            from Showtime s where s.startTime is not null
+            order by s.movie.movieId, s.startTime, s.showtimeId
+            """)
+    List<ChatbotShowtimeData> findChatbotShowtimes();
+
     @Query("""
             select new com.cinema.management.repository.theater.projection.ShowtimeSelectionData(
                 s.showtimeId, s.movie.movieId, s.date, s.startTime, r.roomName)

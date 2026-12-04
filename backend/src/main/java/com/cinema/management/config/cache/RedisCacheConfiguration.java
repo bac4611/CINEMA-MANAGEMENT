@@ -2,6 +2,8 @@ package com.cinema.management.config.cache;
 
 import com.cinema.management.service.cache.movie.MovieCatalogCache.CatalogSnapshot;
 import com.cinema.management.service.cache.movie.MovieReviewCache.ReviewSnapshot;
+import com.cinema.management.service.cache.chatbot.ChatbotDataCache.MetadataSnapshot;
+import com.cinema.management.service.cache.chatbot.ChatbotDataCache.ShowtimeSnapshot;
 import com.cinema.management.service.cache.theater.SeatLayoutCache.LayoutSnapshot;
 import com.cinema.management.service.cache.theater.ShowtimeCache.BookingSnapshot;
 import com.cinema.management.service.cache.theater.ShowtimeCache.MovieSnapshot;
@@ -61,6 +63,22 @@ public class RedisCacheConfiguration {
             @Value("${cinema.cache.reviews.ttl:60s}") Duration ttl,
             @Value("${cinema.cache.redis-prefix:cinema:local:v1:}") String prefix) {
         return createManager(connectionFactory, json, enabled, ttl, prefix, "movie-reviews", ReviewSnapshot.class);
+    }
+
+    @Bean("chatbotMoviesStore")
+    public Cache chatbotMoviesStore(RedisConnectionFactory connectionFactory, ObjectMapper json,
+            @Value("${cinema.cache.chatbot.enabled:true}") boolean enabled,
+            @Value("${cinema.cache.chatbot.movies-ttl:5m}") Duration ttl,
+            @Value("${cinema.cache.redis-prefix:cinema:local:v1:}") String prefix) {
+        return createStore(connectionFactory, json, enabled, ttl, prefix, "chatbot-movies", MetadataSnapshot.class);
+    }
+
+    @Bean("chatbotShowtimesStore")
+    public Cache chatbotShowtimesStore(RedisConnectionFactory connectionFactory, ObjectMapper json,
+            @Value("${cinema.cache.chatbot.enabled:true}") boolean enabled,
+            @Value("${cinema.cache.chatbot.showtimes-ttl:60s}") Duration ttl,
+            @Value("${cinema.cache.redis-prefix:cinema:local:v1:}") String prefix) {
+        return createStore(connectionFactory, json, enabled, ttl, prefix, "chatbot-showtimes", ShowtimeSnapshot.class);
     }
 
     private <T> Cache createStore(RedisConnectionFactory connectionFactory, ObjectMapper json, boolean enabled,

@@ -19,6 +19,8 @@ Giới thiệu dự án, website demo và tài liệu nghiệp vụ dành cho nh
   `/booking`, trang chọn ghế và lịch chiếu trên trang chi tiết phim.
 - [Cache đánh giá công khai](architecture/movie-review-cache.md): phân trang và Redis
   cho phần đánh giá trên trang chi tiết phim.
+- [Cache dữ liệu chatbot](architecture/chatbot-cache.md): metadata phim/thể loại
+  và lịch chiếu cho API gợi ý, không cache kết quả theo người dùng.
 
 ## GitHub Actions
 
