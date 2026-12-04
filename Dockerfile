@@ -1,14 +1,15 @@
 # Build from the repository root so Maven can include the frontend resources.
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
-COPY pom.xml mvnw ./
+COPY pom.xml ./
 COPY .mvn .mvn
 COPY backend/pom.xml backend/pom.xml
 COPY backend/src backend/src
 COPY frontend/templates frontend/templates
 COPY frontend/static frontend/static
 # CI runs verify (including H2 tests) before publishing this image.
-RUN sh ./mvnw --batch-mode --no-transfer-progress -pl backend -am -DskipTests package
+# Use the Maven distribution already installed in the build image.
+RUN mvn --batch-mode --no-transfer-progress -pl backend -am -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
