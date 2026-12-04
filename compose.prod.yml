@@ -13,6 +13,11 @@ services:
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?Configure the SQL Server application login}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Configure the SQL Server password}
       JWT_KEY: ${JWT_KEY:?Configure a random JWT signing key of at least 32 bytes}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      redis:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${CINEMA_HTTP_PORT:-8080}:8080"
     read_only: true
@@ -23,6 +28,26 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    # Only the backend can reach this service through the Compose network.
+    # No host port and no persistent volume: this is disposable public data.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:

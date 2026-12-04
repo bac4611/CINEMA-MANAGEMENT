@@ -5,7 +5,7 @@ import com.cinema.management.model.viewmodel.home.*;
 import com.cinema.management.model.viewmodel.booking.ShowtimeChoiceViewModel;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.movie.*;
-import com.cinema.management.repository.movie.projection.*;
+import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import com.cinema.management.repository.theater.ShowtimeRepository;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
@@ -22,22 +22,20 @@ import java.util.*;
 public class DefaultHomeService implements HomeService {
     private static final String VISIBLE = "Visible";
     private static final String FORMAT_MARKER = "\n[COSMOS_FORMATS:";
-    // Keep IN lists comfortably below SQL Server's 2,100 parameter limit.
-    private static final int CATALOG_BATCH_SIZE = 1000;
 
     private final MovieRepository movies;
-    private final MovieGenreRepository movieGenres;
+    private final MovieCatalogCache movieCatalog;
     private final MovieInformationCache movieInformation;
     private final ReviewRepository reviews;
     private final UserRepository users;
     private final ShowtimeRepository showtimes;
 
-    public DefaultHomeService(MovieRepository movies, MovieGenreRepository movieGenres,
+    public DefaultHomeService(MovieRepository movies, MovieCatalogCache movieCatalog,
                               MovieInformationCache movieInformation,
                               ReviewRepository reviews, UserRepository users,
                               ShowtimeRepository showtimes) {
         this.movies = movies;
-        this.movieGenres = movieGenres;
+        this.movieCatalog = movieCatalog;
         this.movieInformation = movieInformation;
         this.reviews = reviews;
         this.users = users;
@@ -77,19 +75,7 @@ public class DefaultHomeService implements HomeService {
     }
 
     private List<MovieViewModel> loadMovieCards() {
-        List<MovieCardData> cards = movies.findAllCardData();
-        if (cards.isEmpty()) return List.of();
-        List<Integer> ids = cards.stream().map(MovieCardData::movieId).toList();
-        Map<Integer, List<String>> genresByMovie = new HashMap<>();
-        Map<Integer, MovieRatingTotals> ratingsByMovie = new HashMap<>();
-        for (int offset = 0; offset < ids.size(); offset += CATALOG_BATCH_SIZE) {
-            List<Integer> batch = ids.subList(offset, Math.min(offset + CATALOG_BATCH_SIZE, ids.size()));
-            movieGenres.findNamesByMovieIds(batch).forEach(genre -> genresByMovie
-                    .computeIfAbsent(genre.movieId(), ignored -> new ArrayList<>()).add(genre.name()));
-            reviews.findRatingTotalsByMovieIds(batch, VISIBLE)
-                    .forEach(rating -> ratingsByMovie.put(rating.movieId(), rating));
-        }
-        return cards.stream().map(card -> {
+        return movieCatalog.getCards().stream().map(card -> {
             MovieViewModel model = new MovieViewModel();
             model.setMovieId(card.movieId());
             model.setTitle(card.title());
@@ -100,10 +86,9 @@ public class DefaultHomeService implements HomeService {
             model.setAgeRating(card.ageRating());
             model.setTrailer(cleanTrailer(card.trailer()));
             model.setAvailableFormats(extractFormats(card.trailer()));
-            model.setGenre(String.join(", ", genresByMovie.getOrDefault(card.movieId(), List.of())));
-            MovieRatingTotals rating = ratingsByMovie.get(card.movieId());
-            int count = rating == null ? 0 : Math.toIntExact(rating.ratingCount());
-            BigDecimal average = count == 0 ? BigDecimal.ZERO : rating.totalRating()
+            model.setGenre(card.genre());
+            int count = Math.toIntExact(card.ratingCount());
+            BigDecimal average = count == 0 ? BigDecimal.ZERO : card.totalRating()
                     .divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
             applyReviewSummary(model, average, count);
             return model;
@@ -163,6 +148,7 @@ public class DefaultHomeService implements HomeService {
         review.setStatus(VISIBLE);
         try {
             reviews.saveAndFlush(review);
+            movieCatalog.evictAfterCommit();
             return new ReviewResult(ReviewStatus.SUCCESS, movieId, "Đánh giá của bạn đã được gửi.");
         } catch (DataAccessException exception) {
             return new ReviewResult(ReviewStatus.PERSISTENCE_ERROR, movieId,

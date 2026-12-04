@@ -11,6 +11,11 @@ Giới thiệu dự án, website demo và tài liệu nghiệp vụ dành cho nh
 - `Dockerfile` and `compose.prod.yml`: application image and production runtime.
 - `docker`: reserved directories for container infrastructure.
 
+## Architecture
+
+- [Redis cache](architecture/redis-cache.md): cache danh sách phim `/home`,
+  cấu hình, kiểm thử và kế hoạch mở rộng.
+
 ## GitHub Actions
 
 The workflow lives at `.github/workflows/deploy.yml`. It runs on pull requests

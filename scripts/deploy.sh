@@ -40,7 +40,7 @@ compose "$tag" "$candidate" pull cinema
 echo "Starting bacdepzaiz7/cinema:$tag"
 healthy() {
   local image_tag=$1 compose_file=$2
-  compose "$image_tag" "$compose_file" up -d --no-deps --wait --wait-timeout 180 cinema &&
+  compose "$image_tag" "$compose_file" up -d --wait --wait-timeout 180 cinema &&
     compose "$image_tag" "$compose_file" exec -T cinema \
       wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness
 }

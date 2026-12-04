@@ -32,6 +32,8 @@ expect_failure deploy latest
 [[ ! -e "$MOCK_LOG" ]]
 deploy "$first"
 [[ $(cat .deployed-tag) == "$first" && ! -e .previous-tag ]]
+# Dependencies such as Redis must start on a fresh deployment (no --no-deps).
+grep -q "^$first .* up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
 printf 'second-compose-snapshot\n' > candidate.yml
 deploy "$second" candidate.yml
 [[ $(cat .deployed-tag) == "$second" && $(cat .previous-tag) == "$first" ]]
@@ -41,7 +43,7 @@ deploy "$second" candidate.yml
 export MOCK_FAIL_TAG="$failed"
 expect_failure deploy "$failed" candidate.yml
 [[ $(cat .deployed-tag) == "$second" ]]
-grep -q "^$second .*\.deployed-compose.yml up -d --no-deps --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
+grep -q "^$second .*\.deployed-compose.yml up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
 unset MOCK_FAIL_TAG
 
 # HTTP readiness failure must roll back even after Compose up succeeds.
@@ -50,7 +52,7 @@ export MOCK_HTTP_FAIL_TAG="$failed"
 expect_failure deploy "$failed" candidate.yml
 [[ $(cat .deployed-tag) == "$second" ]]
 [[ $(cat compose.prod.yml) == second-compose-snapshot ]]
-grep -q "^$second .*\.deployed-compose.yml up -d --no-deps --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
+grep -q "^$second .*\.deployed-compose.yml up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
 grep -q "^$second .*\.deployed-compose.yml exec -T cinema wget .*health/readiness$" "$MOCK_LOG"
 unset MOCK_HTTP_FAIL_TAG
 
