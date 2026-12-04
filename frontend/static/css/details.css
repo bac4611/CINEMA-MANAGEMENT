@@ -1034,3 +1034,33 @@
         transition-duration: 0.01ms !important;
     }
 }
+
+.review-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 24px;
+    color: var(--details-muted);
+}
+
+.review-pagination a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--details-line-strong);
+    border-radius: 8px;
+    color: var(--details-accent-soft);
+    text-decoration: none;
+}
+
+.review-pagination a:hover {
+    background: var(--details-surface);
+}
+
+.review-pagination a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}

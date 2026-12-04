@@ -19,19 +19,19 @@ class HomeControllerTests {
     void detailsOnlyCoordinatesServiceSessionAndViewModel() {
         MovieViewModel movie = new MovieViewModel();
         movie.setMovieId(7);
-        when(home.getMovieDetails(7)).thenReturn(Optional.of(movie));
+        when(home.getMovieDetails(7, 1)).thenReturn(Optional.of(movie));
         when(home.isActiveUser(3)).thenReturn(true);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addUserRole("KhachHang");
         request.getSession().setAttribute("UserID", 3);
         ConcurrentModel model = new ConcurrentModel();
 
-        String view = controller.details(7, request, model);
+        String view = controller.details(7, 1, request, model);
 
         assertEquals("home/details", view);
         assertSame(movie, model.getAttribute("movie"));
         assertEquals(true, model.getAttribute("canReview"));
-        verify(home).getMovieDetails(7);
+        verify(home).getMovieDetails(7, 1);
         verify(home).isActiveUser(3);
     }
 }

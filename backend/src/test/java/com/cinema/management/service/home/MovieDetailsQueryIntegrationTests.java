@@ -41,7 +41,7 @@ class MovieDetailsQueryIntegrationTests {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 10, 40})
-    void detailQueryCountRemainsFiveWithMoreRoomsAuthorsAndReviews(int extraRows) {
+    void detailQueryCountRemainsSixWithBoundedReviewPages(int extraRows) {
         Movie movie = fixture();
         for (int i = 0; i < extraRows; i++) {
             addShowtime(movie, "Room " + i, LocalDate.now().plusDays(i % 7), 12, i);
@@ -52,11 +52,11 @@ class MovieDetailsQueryIntegrationTests {
         Statistics stats = resetStatistics();
         var details = home.getMovieDetails(movie.getMovieId()).orElseThrow();
         assertEquals(2 + extraRows, details.getShowtimes().size());
-        assertEquals(2 + extraRows, details.getReviews().size());
+        assertEquals(Math.min(10, 2 + extraRows), details.getReviews().size());
         assertEquals(2 + extraRows, details.getReviewCount());
         assertEquals("Việt Nam", details.getCountryName());
         assertEquals("Tiếng Việt", details.getLanguageName());
-        assertEquals(5, stats.getPrepareStatementCount(), "No per-room/per-author/per-genre lazy queries");
+        assertEquals(6, stats.getPrepareStatementCount(), "Bounded review page plus global totals; no lazy queries");
     }
 
     @Test
@@ -97,12 +97,12 @@ class MovieDetailsQueryIntegrationTests {
                 details.getShowtimes().stream().map(show -> show.getDate()).toList());
         assertEquals(List.of("00:15", "22:00"), details.getShowtimes().stream().map(show -> show.getTime()).toList());
         assertEquals(List.of("2D", "IMAX 2D"), details.getShowtimes().stream().map(show -> show.getFormat()).toList());
-        assertEquals(5, stats.getPrepareStatementCount());
+        assertEquals(6, stats.getPrepareStatementCount());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"/movies/details", "/movies/details/{id}"})
-    void anonymousDetailPagesRenderAllContentUsingFiveStatements(String path) throws Exception {
+    void anonymousDetailPagesRenderFirstPageUsingSixStatements(String path) throws Exception {
         Movie movie = fixture();
         Statistics stats = resetStatistics();
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -120,7 +120,7 @@ class MovieDetailsQueryIntegrationTests {
         assertFalse(html.contains("Reply review"));
         assertFalse(html.contains("No rating review"));
         assertFalse(html.contains("data-review-form"));
-        assertEquals(5, stats.getPrepareStatementCount(), "Template rendering must not add SQL");
+        assertEquals(6, stats.getPrepareStatementCount(), "Template rendering must not add SQL");
     }
 
     @ParameterizedTest
@@ -139,7 +139,7 @@ class MovieDetailsQueryIntegrationTests {
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(role.equals("KhachHang"), html.contains("data-review-form"));
         if (role.equals("KhachHang")) assertTrue(html.contains("action=\"/movies/add-review\""));
-        assertEquals(6, stats.getPrepareStatementCount(), "Five content queries plus the account status check");
+        assertEquals(7, stats.getPrepareStatementCount(), "Six content queries plus the account status check");
     }
 
     @Test

@@ -49,7 +49,7 @@ class FormSubmissionIntegrationTests {
         movie.setMovieId(7);
         movie.setTitle("Routing test movie");
         movie.setReleaseDate(LocalDate.of(2026, 1, 1));
-        when(home.getMovieDetails(7)).thenReturn(Optional.of(movie));
+        when(home.getMovieDetails(7, 1)).thenReturn(Optional.of(movie));
         when(home.isActiveUser(42)).thenReturn(true);
         when(staff.getSchedulePage()).thenReturn(new StaffScheduleViewModel());
     }

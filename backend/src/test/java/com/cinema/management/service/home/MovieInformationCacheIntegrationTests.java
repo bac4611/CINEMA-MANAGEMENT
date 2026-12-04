@@ -92,7 +92,7 @@ class MovieInformationCacheIntegrationTests {
         });
         var stats = resetStatistics();
         var next = home.getMovieDetails(movieId).orElseThrow();
-        assertEquals(2, stats.getPrepareStatementCount());
+        assertEquals(3, stats.getPrepareStatementCount());
         assertEquals("Fresh review", next.getReviews().getFirst().getComment());
         assertEquals(new BigDecimal("4.50"), next.getAverageRating());
         assertEquals("Fresh hall", next.getShowtimes().getFirst().getRoomName());

@@ -9,6 +9,8 @@ Các bean bổ sung:
 - `seatLayoutStore`: layout phòng và hệ số giá, TTL mặc định 15 phút.
 - `bookingScheduleStore`: lịch hiển thị trang `/booking`, TTL mặc định 60 giây.
 - `movieScheduleStore`: lịch hiển thị trang chi tiết phim, TTL mặc định 60 giây.
+- `movieReviewCacheManager`: namespace riêng theo phim cho summary và từng trang
+  đánh giá công khai, TTL mặc định 60 giây.
 
 Giá trị từng cache có kiểu snapshot JSON cụ thể. Redis ghi/xóa đồng bộ;
 xóa nhiều key dùng SCAN theo prefix của cache, không dùng FLUSHDB.
