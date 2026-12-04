@@ -36,7 +36,9 @@ class DefaultHomeServiceTests {
 
     @BeforeEach
     void setUp() {
-        service = new DefaultHomeService(movies, genres,
+        service = new DefaultHomeService(movies,
+                new com.cinema.management.service.cache.movie.MovieCatalogCache(movies, genres, reviews,
+                        new org.springframework.cache.support.NoOpCache("movie-catalog")),
                 new MovieInformationCache(movies, directors, casts, "maximumSize=1000,expireAfterWrite=15m"),
                 reviews, users, showtimes);
     }

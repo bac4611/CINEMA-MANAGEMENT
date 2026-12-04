@@ -42,7 +42,8 @@ class DefaultStaffServiceTests {
     void setUp() {
         service = new DefaultStaffService(movies, genres, movieGenres, movieCasts, movieDirectors,
                 people, languages, countries, showtimes, rooms, seats, tickets, combos, payments,
-                mock(com.cinema.management.service.home.MovieInformationCache.class));
+                mock(com.cinema.management.service.home.MovieInformationCache.class),
+                mock(com.cinema.management.service.cache.movie.MovieCatalogCache.class));
     }
 
     @Test
