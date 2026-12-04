@@ -43,7 +43,8 @@ class DefaultStaffServiceTests {
         service = new DefaultStaffService(movies, genres, movieGenres, movieCasts, movieDirectors,
                 people, languages, countries, showtimes, rooms, seats, tickets, combos, payments,
                 mock(com.cinema.management.service.home.MovieInformationCache.class),
-                mock(com.cinema.management.service.cache.movie.MovieCatalogCache.class));
+                mock(com.cinema.management.service.cache.movie.MovieCatalogCache.class),
+                mock(com.cinema.management.service.cache.theater.ShowtimeCache.class));
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.cinema.management.service.booking;
 
+import com.cinema.management.service.cache.theater.SeatLayoutCache;
+import com.cinema.management.service.cache.theater.ShowtimeCache;
+
 import com.cinema.management.model.dto.request.ConcessionRequest;
 import com.cinema.management.model.dto.request.SePayWebhookRequest;
 import com.cinema.management.model.dto.request.SelectShowtimeRequest;
@@ -71,6 +74,8 @@ public class DefaultBookingService implements BookingService {
     private final PaymentRepository payments;
     private final ObjectMapper json;
     private final Environment environment;
+    private final SeatLayoutCache seatLayouts;
+    private final ShowtimeCache scheduleCache;
 
     public DefaultBookingService(UserRepository users, MovieRepository movies, MovieGenreRepository movieGenres,
                                  MovieCastRepository movieCasts, MovieDirectorRepository movieDirectors,
@@ -82,7 +87,8 @@ public class DefaultBookingService implements BookingService {
                                  BookingComboRepository bookingCombos,
                                  PaymentIntentRepository paymentIntents,
                                  PaymentMethodRepository paymentMethods, PaymentRepository payments,
-                                 ObjectMapper json, Environment environment) {
+                                 ObjectMapper json, Environment environment,
+                                 SeatLayoutCache seatLayouts, ShowtimeCache scheduleCache) {
         this.users = users;
         this.movies = movies;
         this.movieGenres = movieGenres;
@@ -104,6 +110,8 @@ public class DefaultBookingService implements BookingService {
         this.payments = payments;
         this.json = json;
         this.environment = environment;
+        this.seatLayouts = seatLayouts;
+        this.scheduleCache = scheduleCache;
     }
 
     @Override
@@ -113,7 +121,7 @@ public class DefaultBookingService implements BookingService {
         LocalDate selectedDate = date == null ? today : date;
         LocalDate lastDate = today.plusDays(13);
         LocalDateTime now = LocalDateTime.now();
-        List<BookingScheduleData> rows = showtimes.findBookingSchedule(movieId, today, lastDate, now);
+        List<BookingScheduleData> rows = scheduleCache.getBookingSchedule(movieId, today, lastDate, now);
         if (movieId != null && rows.isEmpty()) {
             return null;
         }
@@ -700,7 +708,7 @@ public class DefaultBookingService implements BookingService {
 
     private BookingViewModel buildBookingView(BookingHold hold) {
         Showtime showtime = hold.getShowtime();
-        List<SeatLayoutData> layout = seats.findLayoutWithPricing(showtime.getRoom().getRoomId());
+        List<SeatLayoutData> layout = seatLayouts.getLayout(showtime.getRoom().getRoomId());
         List<SeatLayoutData> roomSeats = layout.stream().filter(row -> row.seatId() != null)
                 .sorted(Comparator.comparing(SeatLayoutData::seatCode)).toList();
         Set<Integer> occupied = seatHolds.findOccupiedSeatIds(showtime.getShowtimeId(), hold.getBookingHoldId());

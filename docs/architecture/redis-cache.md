@@ -11,6 +11,10 @@ TTL mặc định 3 phút. Thêm/sửa/xóa phim và thêm đánh giá thành c�
 key danh sách sau commit. Rollback giữ cache cũ; transaction ghi bỏ qua cache chung.
 Cache chi tiết phim `service/home/MovieInformationCache.java` vẫn dùng Caffeine.
 
+Đã bổ sung [Redis cache layout ghế và lịch chiếu](theater-cache.md) cho `/booking`,
+trang chọn ghế và phần lịch chiếu trên trang chi tiết phim. Metadata chi tiết phim
+tiếp tục dùng Caffeine; đánh giá và trạng thái ghế vẫn đọc mới từ SQL Server.
+
 ## Chạy và kiểm thử
 
 ```powershell
