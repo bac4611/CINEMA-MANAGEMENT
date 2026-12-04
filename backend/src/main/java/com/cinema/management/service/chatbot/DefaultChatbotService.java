@@ -3,15 +3,15 @@ package com.cinema.management.service.chatbot;
 import com.cinema.management.model.dto.request.GenreRecommendationInput;
 import com.cinema.management.model.dto.response.ChatbotMovieResult;
 import com.cinema.management.model.dto.response.ChatbotResponse;
-import com.cinema.management.model.entity.movie.Movie;
-import com.cinema.management.model.entity.movie.MovieGenre;
-import com.cinema.management.model.entity.theater.Showtime;
-import com.cinema.management.repository.movie.MovieRepository;
+import com.cinema.management.service.cache.chatbot.ChatbotDataCache;
+import com.cinema.management.service.cache.chatbot.ChatbotDataCache.MovieSnapshot;
 import com.cinema.management.service.recommendation.GenreRecommendationService;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -21,12 +21,19 @@ public class DefaultChatbotService implements ChatbotService {
     private static final int RECOMMENDATION_LIMIT = 5;
     private static final DateTimeFormatter SHOWTIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    private final MovieRepository movies;
+    private final ChatbotDataCache data;
     private final GenreRecommendationService genres;
+    private final Clock clock;
 
-    public DefaultChatbotService(MovieRepository movies, GenreRecommendationService genres) {
-        this.movies = movies;
+    @Autowired
+    public DefaultChatbotService(ChatbotDataCache data, GenreRecommendationService genres) {
+        this(data, genres, Clock.systemDefaultZone());
+    }
+
+    DefaultChatbotService(ChatbotDataCache data, GenreRecommendationService genres, Clock clock) {
+        this.data = data;
         this.genres = genres;
+        this.clock = clock;
     }
 
     @Override
@@ -34,9 +41,9 @@ public class DefaultChatbotService implements ChatbotService {
     public ChatbotResponse recommend(GenreRecommendationInput input) {
         var prediction = genres.predict(input);
         String genreName = prediction == null ? null : prediction.genreName();
-        List<ChatbotMovieResult> selected = genreName == null || genreName.isBlank()
-                ? List.of()
-                : recommendMovies(movies.findAllForChatbot(), input, genreName);
+        List<MovieSnapshot> candidates = genreName == null || genreName.isBlank() ? List.of() : data.getMovies();
+        List<ChatbotMovieResult> selected = candidates.isEmpty() ? List.of()
+                : recommendMovies(candidates, input, genreName, LocalDateTime.now(clock));
 
         return new ChatbotResponse(
                 "recommend_by_mood",
@@ -47,28 +54,37 @@ public class DefaultChatbotService implements ChatbotService {
                 selected);
     }
 
-    private List<ChatbotMovieResult> recommendMovies(List<Movie> candidates,
+    private List<ChatbotMovieResult> recommendMovies(List<MovieSnapshot> candidates,
                                                       GenreRecommendationInput input,
-                                                      String genreName) {
+                                                      String genreName, LocalDateTime now) {
         String normalizedGenre = normalizeText(genreName);
+        Map<Integer, List<LocalDateTime>> times = new HashMap<>();
+        data.getShowtimes().forEach(row -> times.computeIfAbsent(row.movieId(), ignored -> new ArrayList<>())
+                .add(row.startTime()));
+        times.values().forEach(values -> values.sort(Comparator.naturalOrder()));
         return candidates.stream()
-                .filter(movie -> movieGenreNames(movie).stream()
+                .filter(movie -> movie.genres().stream()
                         .anyMatch(name -> normalizeText(name).equals(normalizedGenre)))
-                .map(movie -> new ScoredMovie(movie, score(movie, input, normalizedGenre)))
+                .map(movie -> {
+                    var values = times.getOrDefault(movie.movieId(), List.of());
+                    return new ScoredMovie(movie, score(movie, input, normalizedGenre, !values.isEmpty()),
+                            nearestShowtime(values, now), values.size());
+                })
                 .filter(item -> item.score() > 0)
                 .sorted(Comparator.comparingDouble(ScoredMovie::score).reversed()
-                        .thenComparing(item -> nearestShowtime(item.movie()),
+                        .thenComparing(ScoredMovie::nextShowtime,
                                 Comparator.nullsFirst(Comparator.naturalOrder()))
-                        .thenComparing(item -> text(item.movie().getTitle())))
+                        .thenComparing(item -> text(item.movie().title())))
                 .limit(RECOMMENDATION_LIMIT)
                 .map(this::toResult)
                 .toList();
     }
 
-    private double score(Movie movie, GenreRecommendationInput input, String normalizedGenre) {
+    private double score(MovieSnapshot movie, GenreRecommendationInput input, String normalizedGenre,
+                         boolean hasShowtimes) {
         double score = 5;
-        String rating = text(movie.getAgeRating());
-        String synopsis = normalizeText(movie.getSynopsis());
+        String rating = text(movie.ageRating());
+        String synopsis = normalizeText(movie.synopsis());
 
         if (rating.equalsIgnoreCase(text(input.ageRating()))) {
             score += 3;
@@ -94,47 +110,27 @@ public class DefaultChatbotService implements ChatbotService {
                 && containsAny(synopsis, "cau chuyen", "hoan doi", "co gai", "chang trai")) score += 3;
         if ("cam dong".equals(normalizedGenre)
                 && containsAny(synopsis, "tinh ban", "dang yeu", "cau chuyen", "gia dinh")) score += 3;
-        if (!showtimes(movie).isEmpty()) score += 1;
+        if (hasShowtimes) score += 1;
         return score;
     }
 
     private ChatbotMovieResult toResult(ScoredMovie item) {
-        Movie movie = item.movie();
-        LocalDateTime nearest = nearestShowtime(movie);
+        MovieSnapshot movie = item.movie();
+        LocalDateTime nearest = item.nextShowtime();
         return new ChatbotMovieResult(
-                movie.getMovieId(),
-                text(movie.getTitle()),
-                String.join(", ", movieGenreNames(movie)),
-                text(movie.getAgeRating()),
-                movie.getDuration(),
-                text(movie.getSynopsis()),
+                movie.movieId(),
+                text(movie.title()),
+                String.join(", ", movie.genres()),
+                text(movie.ageRating()),
+                movie.duration(),
+                text(movie.synopsis()),
                 nearest == null ? null : nearest.format(SHOWTIME_FORMAT),
-                showtimes(movie).size(),
+                item.showtimeCount(),
                 Math.round(item.score() * 100d) / 100d);
     }
 
-    private static List<String> movieGenreNames(Movie movie) {
-        return Optional.ofNullable(movie.getMovieGenres()).orElseGet(List::of).stream()
-                .map(MovieGenre::getGenre)
-                .filter(Objects::nonNull)
-                .map(genre -> genre.getName())
-                .filter(name -> name != null && !name.isBlank())
-                .distinct()
-                .toList();
-    }
-
-    private static List<LocalDateTime> showtimes(Movie movie) {
-        return Optional.ofNullable(movie.getShowtimes()).orElseGet(List::of).stream()
-                .map(Showtime::getStartTime)
-                .filter(Objects::nonNull)
-                .sorted()
-                .toList();
-    }
-
-    private static LocalDateTime nearestShowtime(Movie movie) {
-        List<LocalDateTime> values = showtimes(movie);
+    private static LocalDateTime nearestShowtime(List<LocalDateTime> values, LocalDateTime now) {
         if (values.isEmpty()) return null;
-        LocalDateTime now = LocalDateTime.now();
         return values.stream().filter(value -> !value.isBefore(now)).findFirst().orElse(values.getFirst());
     }
 
@@ -165,5 +161,5 @@ public class DefaultChatbotService implements ChatbotService {
         return value == null ? "" : value;
     }
 
-    private record ScoredMovie(Movie movie, double score) {}
+    private record ScoredMovie(MovieSnapshot movie, double score, LocalDateTime nextShowtime, int showtimeCount) {}
 }

@@ -11,6 +11,8 @@ Các bean bổ sung:
 - `movieScheduleStore`: lịch hiển thị trang chi tiết phim, TTL mặc định 60 giây.
 - `movieReviewCacheManager`: namespace riêng theo phim cho summary và từng trang
   đánh giá công khai, TTL mặc định 60 giây.
+- `chatbotMoviesStore`: metadata phim/thể loại phục vụ gợi ý, TTL mặc định 5 phút.
+- `chatbotShowtimesStore`: timeline lịch chiếu phục vụ gợi ý, TTL mặc định 60 giây.
 
 Giá trị từng cache có kiểu snapshot JSON cụ thể. Redis ghi/xóa đồng bộ;
 xóa nhiều key dùng SCAN theo prefix của cache, không dùng FLUSHDB.
