@@ -17,6 +17,7 @@ import com.cinema.management.repository.payment.PaymentRepository;
 import com.cinema.management.repository.theater.*;
 import com.cinema.management.service.home.MovieInformationCache;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
+import com.cinema.management.service.cache.theater.ShowtimeCache;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -46,19 +47,22 @@ public class DefaultStaffService implements StaffService {
     private final TicketRepository tickets; private final ComboRepository combos; private final PaymentRepository payments;
     private final MovieInformationCache movieInformation;
     private final MovieCatalogCache movieCatalog;
+    private final ShowtimeCache scheduleCache;
 
     public DefaultStaffService(MovieRepository movies, GenreRepository genres, MovieGenreRepository movieGenres,
                                MovieCastRepository movieCasts, MovieDirectorRepository movieDirectors,
                                PersonRepository people, LanguageRepository languages, CountryRepository countries,
                                ShowtimeRepository showtimes, RoomRepository rooms, SeatRepository seats,
                                TicketRepository tickets, ComboRepository combos, PaymentRepository payments,
-                               MovieInformationCache movieInformation, MovieCatalogCache movieCatalog) {
+                               MovieInformationCache movieInformation, MovieCatalogCache movieCatalog,
+                               ShowtimeCache scheduleCache) {
         this.movies = movies; this.genres = genres; this.movieGenres = movieGenres; this.movieCasts = movieCasts;
         this.movieDirectors = movieDirectors; this.people = people; this.languages = languages; this.countries = countries;
         this.showtimes = showtimes; this.rooms = rooms; this.seats = seats; this.tickets = tickets;
         this.combos = combos; this.payments = payments;
         this.movieInformation = movieInformation;
         this.movieCatalog = movieCatalog;
+        this.scheduleCache = scheduleCache;
     }
 
     @Override @Transactional(readOnly = true)
@@ -192,6 +196,7 @@ public class DefaultStaffService implements StaffService {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return OperationResult.failure(Status.FAILURE, "Không lưu được lịch chiếu vào database.");
         }
+        scheduleCache.evictAllAfterCommit();
         return new OperationResult(Status.SUCCESS, "Lưu lịch chiếu thành công.", finalEntries.size(), created,
                 incoming.size() - created, removable.size());
     }
@@ -258,6 +263,7 @@ public class DefaultStaffService implements StaffService {
         Movie movie = new Movie(); applyMovie(movie, request); movies.saveAndFlush(movie); saveMovieLinks(movie.getMovieId(), request);
         movieInformation.evictAfterCommit(movie.getMovieId());
         movieCatalog.evictAfterCommit();
+        scheduleCache.evictAllAfterCommit();
         return OperationResult.success("Đã thêm phim vào database.");
     }
 
@@ -273,6 +279,7 @@ public class DefaultStaffService implements StaffService {
         applyMovie(movie, request); movies.save(movie); saveMovieLinks(movie.getMovieId(), request);
         movieInformation.evictAfterCommit(movie.getMovieId());
         movieCatalog.evictAfterCommit();
+        scheduleCache.evictAllAfterCommit();
         return OperationResult.success("Đã cập nhật phim.");
     }
 
@@ -289,6 +296,7 @@ public class DefaultStaffService implements StaffService {
         movieDirectors.deleteByMovieId(movieId); movies.delete(movie);
         movieInformation.evictAfterCommit(movieId);
         movieCatalog.evictAfterCommit();
+        scheduleCache.evictAllAfterCommit();
         return OperationResult.success("Đã xóa phim khỏi database.");
     }
 

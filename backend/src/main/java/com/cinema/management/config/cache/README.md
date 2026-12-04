@@ -4,6 +4,16 @@
 sách phim của `/home` và `/movies`. Giá trị là JSON với kiểu `CatalogSnapshot`
 cụ thể; không dùng JPA entity hay Java serialization.
 
+Các bean bổ sung:
+
+- `seatLayoutStore`: layout phòng và hệ số giá, TTL mặc định 15 phút.
+- `bookingScheduleStore`: lịch hiển thị trang `/booking`, TTL mặc định 60 giây.
+- `movieScheduleStore`: lịch hiển thị trang chi tiết phim, TTL mặc định 60 giây.
+
+Giá trị từng cache có kiểu snapshot JSON cụ thể. Redis ghi/xóa đồng bộ;
+xóa nhiều key dùng SCAN theo prefix của cache, không dùng FLUSHDB.
+Chi tiết: [cache layout và lịch chiếu](../../../../../../../../../docs/architecture/theater-cache.md).
+
 Thiết lập hiện tại:
 
 - TTL mặc định 3 phút; cấu hình bằng `cinema.cache.catalog.ttl`.

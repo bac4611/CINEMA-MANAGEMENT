@@ -6,7 +6,7 @@ import com.cinema.management.model.viewmodel.booking.ShowtimeChoiceViewModel;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.movie.*;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
-import com.cinema.management.repository.theater.ShowtimeRepository;
+import com.cinema.management.service.cache.theater.ShowtimeCache;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +28,12 @@ public class DefaultHomeService implements HomeService {
     private final MovieInformationCache movieInformation;
     private final ReviewRepository reviews;
     private final UserRepository users;
-    private final ShowtimeRepository showtimes;
+    private final ShowtimeCache showtimes;
 
     public DefaultHomeService(MovieRepository movies, MovieCatalogCache movieCatalog,
                               MovieInformationCache movieInformation,
                               ReviewRepository reviews, UserRepository users,
-                              ShowtimeRepository showtimes) {
+                              ShowtimeCache showtimes) {
         this.movies = movies;
         this.movieCatalog = movieCatalog;
         this.movieInformation = movieInformation;
@@ -208,7 +208,7 @@ public class DefaultHomeService implements HomeService {
         model.setMovieDirector(movie.director());
         model.setMovieCast(movie.cast());
         LocalDate today = LocalDate.now();
-        model.setShowtimes(showtimes.findMovieSchedule(movie.movieId(), today, today.plusDays(7))
+        model.setShowtimes(showtimes.getMovieSchedule(movie.movieId(), today, today.plusDays(7))
                 .stream().map(showtime -> {
                     ShowtimeChoiceViewModel choice = new ShowtimeChoiceViewModel();
                     choice.setShowtimeId(showtime.showtimeId());
