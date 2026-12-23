@@ -6,6 +6,7 @@ import com.cinema.management.model.viewmodel.account.AuthViewModel;
 import com.cinema.management.model.viewmodel.account.ForgotPasswordViewModel;
 import com.cinema.management.model.viewmodel.account.ResetPasswordViewModel;
 import com.cinema.management.service.account.AccountService;
+import com.cinema.management.service.authentication.AccountTurnstile;
 import com.cinema.management.service.authentication.UserSignInService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,11 +33,19 @@ public class AccountController {
     private final AccountService accounts;
     private final UserSignInService signIn;
     private final Validator validator;
+    private final AccountTurnstile turnstile;
 
-    public AccountController(AccountService accounts, UserSignInService signIn, Validator validator) {
+    public AccountController(AccountService accounts, UserSignInService signIn, Validator validator,
+                             AccountTurnstile turnstile) {
         this.accounts = accounts;
         this.signIn = signIn;
         this.validator = validator;
+        this.turnstile = turnstile;
+    }
+
+    @ModelAttribute("turnstileSiteKey")
+    public String turnstileSiteKey() {
+        return turnstile.siteKey();
     }
 
     @GetMapping("/account/login")
@@ -59,6 +68,10 @@ public class AccountController {
         });
         populateAuthView(model, null);
         if (errors.hasErrors()) {
+            return "account/login";
+        }
+        if (!turnstile.verify(request.getParameter("cf-turnstile-response"))) {
+            errors.reject("turnstile.failed", AccountTurnstile.ERROR_MESSAGE);
             return "account/login";
         }
         var result = accounts.authenticate(form, true);
@@ -117,6 +130,10 @@ public class AccountController {
         if (errors.hasErrors()) {
             return "account/register";
         }
+        if (!turnstile.verify(request.getParameter("cf-turnstile-response"))) {
+            model.addAttribute("alertError", AccountTurnstile.ERROR_MESSAGE);
+            return "account/register";
+        }
         var result = accounts.register(form, linkBuilder(request, "confirm-email"));
         if (accounts.isDevelopment() && result.status() == AccountService.RegistrationStatus.CREATED) {
             flash.addFlashAttribute("alertSuccess",
@@ -155,6 +172,10 @@ public class AccountController {
     public String forgotPassword(@Valid @ModelAttribute("forgotPassword") ForgotPasswordViewModel form,
                                  BindingResult errors, HttpServletRequest request) {
         if (errors.hasErrors()) {
+            return "account/forgot-password";
+        }
+        if (!turnstile.verify(request.getParameter("cf-turnstile-response"))) {
+            errors.reject("turnstile.failed", AccountTurnstile.ERROR_MESSAGE);
             return "account/forgot-password";
         }
         accounts.forgotPassword(form.getEmail(), linkBuilder(request, "reset-password"));
@@ -213,6 +234,10 @@ public class AccountController {
     @PostMapping({"/account/resend-verification-email", "/Account/ResendVerificationEmail", "/Account/resend-verification-email", "/account/ResendVerificationEmail"})
     public String resendVerificationEmail(@RequestParam(defaultValue = "") String email,
                                           HttpServletRequest request, RedirectAttributes flash) {
+        if (!turnstile.verify(request.getParameter("cf-turnstile-response"))) {
+            flash.addFlashAttribute("alertError", AccountTurnstile.ERROR_MESSAGE);
+            return verificationSent(email, flash);
+        }
         var result = accounts.resendVerificationEmail(email, linkBuilder(request, "confirm-email"));
         String message = switch (result.status()) {
             case MISSING_EMAIL -> "Vui lòng nhập email để gửi lại xác minh.";

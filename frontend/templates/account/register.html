@@ -40,6 +40,7 @@
                 <div class="auth-input-frame"><span class="auth-input-icon">✓</span>
                     <input id="confirmPasswordInput" th:field="*{confirmPassword}" type="password" class="form-control auth-input" autocomplete="new-password"></div>
                 <small id="confirmPasswordError" class="auth-field-error"></small><span class="auth-field-error" th:errors="*{confirmPassword}"></span></div>
+            <div th:replace="~{fragments/turnstile :: widget}"></div>
             <button type="submit" class="btn btn-submit">Tạo tài khoản</button>
         </form>
         <th:block th:if="${googleLoginEnabled}"><div class="auth-divider"><span>hoặc</span></div>

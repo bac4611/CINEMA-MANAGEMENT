@@ -1,0 +1,3 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="widget"
+     th:if="${!#strings.isEmpty(turnstileSiteKey)}"
+     class="cf-turnstile" th:attr="data-sitekey=${turnstileSiteKey}"></div>

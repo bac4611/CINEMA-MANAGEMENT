@@ -5,6 +5,7 @@ import com.cinema.management.model.dto.request.RegisterRequest;
 import com.cinema.management.model.dto.response.AccountLoginResponse;
 import com.cinema.management.model.dto.response.AccountRegistrationResponse;
 import com.cinema.management.service.account.AccountService;
+import com.cinema.management.service.authentication.AccountTurnstile;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -16,15 +17,22 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 public class AccountApiController {
     private final AccountService accounts;
+    private final AccountTurnstile turnstile;
 
-    public AccountApiController(AccountService accounts) {
+    public AccountApiController(AccountService accounts, AccountTurnstile turnstile) {
         this.accounts = accounts;
+        this.turnstile = turnstile;
     }
 
     @PostMapping("/api/account/register")
     public ResponseEntity<AccountRegistrationResponse> register(
             @Valid @RequestBody RegisterRequest request,
+            @RequestHeader(name = "X-Turnstile-Token", required = false) String turnstileToken,
             HttpServletRequest servletRequest) {
+        if (!turnstile.verify(turnstileToken)) {
+            return ResponseEntity.badRequest().body(new AccountRegistrationResponse(
+                    "VERIFICATION_REQUIRED", null, AccountTurnstile.ERROR_MESSAGE));
+        }
         String baseUrl = ServletUriComponentsBuilder.fromContextPath(servletRequest)
                 .build().toUriString();
         var result = accounts.register(request.toViewModel(), (userId, token) ->
@@ -51,7 +59,11 @@ public class AccountApiController {
     }
 
     @PostMapping({"/login", "/api/account/login"})
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request,
+                                   @RequestHeader(name = "X-Turnstile-Token", required = false) String token) {
+        if (!turnstile.verify(token)) {
+            return ResponseEntity.badRequest().body(AccountTurnstile.ERROR_MESSAGE);
+        }
         // Passwordless login is only effective for the three allow-listed accounts in the dev profile.
         var result = accounts.authenticate(request, accounts.isDevelopment());
         if (result.status() != AccountService.LoginStatus.SUCCESS) {
