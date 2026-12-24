@@ -37,7 +37,7 @@ class DefaultAccountServiceTests {
     @BeforeEach
     void setUp() {
         service = new DefaultAccountService(users, bookings, verification, passwordReset,
-                mock(JwtTokenService.class), environment);
+                mock(JwtTokenService.class), environment, mock(com.cinema.management.security.AccountRateLimiter.class));
         when(users.saveAndFlush(any(User.class))).thenAnswer(call -> {
             User user = call.getArgument(0);
             user.setUserId(42);

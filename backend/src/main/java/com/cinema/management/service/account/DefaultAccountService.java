@@ -9,6 +9,8 @@ import com.cinema.management.model.viewmodel.account.AccountProfile;
 import com.cinema.management.model.viewmodel.account.AuthViewModel;
 import com.cinema.management.model.viewmodel.account.ResetPasswordViewModel;
 import com.cinema.management.repository.account.UserRepository;
+import com.cinema.management.security.AccountRateLimiter;
+import com.cinema.management.security.AccountRateLimiter.Scope;
 import com.cinema.management.repository.booking.BookingRepository;
 import com.cinema.management.service.authentication.JwtTokenResult;
 import com.cinema.management.service.authentication.JwtTokenService;
@@ -40,17 +42,19 @@ public class DefaultAccountService implements AccountService {
     private final PasswordResetService passwordReset;
     private final JwtTokenService jwtTokens;
     private final Environment environment;
+    private final AccountRateLimiter limits;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
 
     public DefaultAccountService(UserRepository users, BookingRepository bookings,
                                  EmailVerificationService verification, PasswordResetService passwordReset,
-                                 JwtTokenService jwtTokens, Environment environment) {
+                                 JwtTokenService jwtTokens, Environment environment, AccountRateLimiter limits) {
         this.users = users;
         this.bookings = bookings;
         this.verification = verification;
         this.passwordReset = passwordReset;
         this.jwtTokens = jwtTokens;
         this.environment = environment;
+        this.limits = limits;
     }
 
     @Override
@@ -71,6 +75,7 @@ public class DefaultAccountService implements AccountService {
     @Override
     public LoginResult authenticate(LoginRequest request, boolean allowDevelopmentPasswordless) {
         String email = normalizeEmail(request.getEmail());
+        limits.require(Scope.LOGIN_ACCOUNT, email);
         boolean passwordless = allowDevelopmentPasswordless && isDevelopmentPasswordlessLogin(email);
         User user = users.findByNormalizedEmail(email).orElse(null);
         if (user == null || (!passwordless && !isPasswordValid(request.getPassword(), user.getPasswordHash()))) {
@@ -100,6 +105,11 @@ public class DefaultAccountService implements AccountService {
         if (users.findByNormalizedEmail(email).isPresent()) {
             return new RegistrationResult(RegistrationStatus.DUPLICATE_ACCOUNT, email);
         }
+        boolean development = isDevelopment();
+        if (!development) {
+            limits.require(Scope.EMAIL_RECIPIENT, email);
+            limits.require(Scope.EMAIL_TOTAL, "all");
+        }
         User user = new User();
         user.setFullName(model.getFullName().trim());
         user.setEmail(email);
@@ -108,7 +118,6 @@ public class DefaultAccountService implements AccountService {
         user.setPasswordHash(passwords.encode(model.getPassword()));
         user.setRole("KhachHang");
         user.setStatus(true);
-        boolean development = isDevelopment();
         user.setEmailConfirmed(development);
         String token = development ? null : verification.generateAndApplyToken(user);
         try {
@@ -139,16 +148,20 @@ public class DefaultAccountService implements AccountService {
 
     @Override
     public void forgotPassword(String email, BiFunction<Integer, String, String> resetLink) {
-        User user = users.findByNormalizedEmail(normalizeEmail(email)).orElse(null);
+        String normalizedEmail = normalizeEmail(email);
+        limits.require(Scope.EMAIL_RECIPIENT, normalizedEmail);
+        User user = users.findByNormalizedEmail(normalizedEmail).orElse(null);
         if (user == null || !passwordReset.canSendPasswordResetEmail(user)) {
             return;
         }
         try {
             if ("Google".equalsIgnoreCase(user.getExternalProvider()) && !hasText(user.getPasswordHash())) {
+                limits.require(Scope.EMAIL_TOTAL, "all");
                 user.setPasswordResetLastSentAt(Instant.now());
                 users.saveAndFlush(user);
                 passwordReset.sendGoogleOnlyPasswordHelpEmail(user).join();
             } else if (hasText(user.getPasswordHash())) {
+                limits.require(Scope.EMAIL_TOTAL, "all");
                 String token = passwordReset.generateAndApplyToken(user);
                 users.saveAndFlush(user);
                 passwordReset.sendPasswordResetEmail(user, resetLink.apply(user.getUserId(), token)).join();
@@ -202,6 +215,7 @@ public class DefaultAccountService implements AccountService {
         if (normalizedEmail.isBlank()) {
             return new VerificationResult(VerificationStatus.MISSING_EMAIL, normalizedEmail);
         }
+        limits.require(Scope.EMAIL_RECIPIENT, normalizedEmail);
         User user = users.findByNormalizedEmail(normalizedEmail).orElse(null);
         if (user == null) {
             return new VerificationResult(VerificationStatus.USER_NOT_FOUND, normalizedEmail);
@@ -215,6 +229,7 @@ public class DefaultAccountService implements AccountService {
         if (!verification.canSendVerificationEmail(user)) {
             return new VerificationResult(VerificationStatus.COOLDOWN, user.getEmail());
         }
+        limits.require(Scope.EMAIL_TOTAL, "all");
         String token = verification.generateAndApplyToken(user);
         try {
             users.saveAndFlush(user);
