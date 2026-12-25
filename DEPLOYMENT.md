@@ -212,9 +212,9 @@ bash scripts/deploy.sh "$(cat .previous-tag)" .previous-compose.yml
 ```
 
 Replace `<published-commit-sha>` before executing; it is documentation notation.
-The script pulls the requested tag, recreates only `cinema`, and waits up to 180
-seconds for the image health check, then requests HTTP readiness inside the
-container. Both checks must pass. The private `/actuator/health` includes
+The script pulls the requested tag, starts the Compose dependencies and cinema,
+and retries HTTP readiness inside the container for up to about 180 seconds.
+Readiness must pass before the release is recorded. The private `/actuator/health` includes
 database connectivity; SMTP health is disabled because it is optional. The
 management port 8081 listens only on container loopback. No management port is
 published. See [Spring Boot health documentation](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html).

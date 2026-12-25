@@ -19,6 +19,8 @@ fi
 if [[ " $* " == *' pull '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_PULL_FAIL_TAG:-unset}" ]]; then exit 1; fi
 if [[ " $* " == *' up '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_FAIL_TAG:-unset}" ]]; then exit 1; fi
 if [[ " $* " == *' exec '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_HTTP_FAIL_TAG:-unset}" ]]; then exit 1; fi
+if [[ " $* " == *' exec '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_HTTP_TRANSIENT_TAG:-unset}" ]] &&
+   [[ $(grep -c "^$CINEMA_IMAGE_TAG .* exec " "$MOCK_LOG") == 1 ]]; then exit 1; fi
 MOCK
 chmod +x "$test_root/bin/docker"
 cd "$CINEMA_DEPLOY_DIR"
@@ -37,7 +39,7 @@ expect_failure deploy latest
 deploy "$first"
 [[ $(cat .deployed-tag) == "$first" && ! -e .previous-tag ]]
 # Dependencies such as Redis must start on a fresh deployment (no --no-deps).
-grep -q "^$first .* up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
+grep -q "^$first .* up -d cinema$" "$MOCK_LOG"
 printf 'second-compose-snapshot\n' > candidate.yml
 deploy "$second" candidate.yml
 [[ $(cat .deployed-tag) == "$second" && $(cat .previous-tag) == "$first" ]]
@@ -53,7 +55,7 @@ if grep -q 'private-test-value' <<< "$output"; then
 fi
 grep -q 'private-test-value' ".startup-failure-$failed.log"
 [[ $(cat .deployed-tag) == "$second" ]]
-grep -q "^$second .*\.deployed-compose.yml up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
+grep -q "^$second .*\.deployed-compose.yml up -d cinema$" "$MOCK_LOG"
 unset MOCK_FAIL_TAG
 
 # HTTP readiness failure must roll back even after Compose up succeeds.
@@ -62,9 +64,20 @@ export MOCK_HTTP_FAIL_TAG="$failed"
 expect_failure deploy "$failed" candidate.yml
 [[ $(cat .deployed-tag) == "$second" ]]
 [[ $(cat compose.prod.yml) == second-compose-snapshot ]]
-grep -q "^$second .*\.deployed-compose.yml up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
+grep -q "^$second .*\.deployed-compose.yml up -d cinema$" "$MOCK_LOG"
 grep -q "^$second .*\.deployed-compose.yml exec -T cinema wget .*health/readiness$" "$MOCK_LOG"
 unset MOCK_HTTP_FAIL_TAG
+
+# A starting or restarting JVM may refuse the first readiness probe.
+: > "$MOCK_LOG"
+export MOCK_HTTP_TRANSIENT_TAG="$second"
+deploy "$second" candidate.yml
+unset MOCK_HTTP_TRANSIENT_TAG
+[[ $(grep -c "^$second .* exec -T cinema wget .*health/readiness$" "$MOCK_LOG") == 2 ]]
+if grep -q '\.deployed-compose\.yml up -d cinema$' "$MOCK_LOG"; then
+  echo 'Transient readiness failure unexpectedly triggered rollback.' >&2
+  exit 1
+fi
 
 # First deployment failure has no rollback baseline and records no release.
 mkdir first-failure

@@ -42,9 +42,12 @@ healthy() {
   local image_tag=$1 compose_file=$2
 
   compose "$image_tag" "$compose_file" \
-    up -d --wait --wait-timeout 180 cinema || return 1
+    up -d cinema || return 1
 
-  for attempt in $(seq 1 30); do
+  # A transient SQL connection failure can restart the JVM before it exposes readiness.
+  # Compose waits for the Redis dependency; this probe is the gate for the application.
+  local attempt deadline=$((SECONDS + 180))
+  for ((attempt=1; attempt<=60 && SECONDS<deadline; attempt++)); do
     if compose "$image_tag" "$compose_file" exec -T cinema \
       wget -T 5 -q -O /dev/null \
       http://127.0.0.1:8081/actuator/health/readiness; then
@@ -53,8 +56,8 @@ healthy() {
       return 0
     fi
 
-    echo "Waiting for readiness: $attempt/30"
-    sleep 3
+    echo "Waiting for readiness: $attempt/60"
+    if ((attempt < 60 && SECONDS < deadline)); then sleep 3; fi
   done
 
   echo "Readiness check failed after retries." >&2
