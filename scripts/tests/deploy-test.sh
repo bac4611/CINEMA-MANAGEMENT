@@ -12,6 +12,10 @@ cat > "$test_root/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
 printf '%s %s\n' "${CINEMA_IMAGE_TAG:-none}" "$*" >> "$MOCK_LOG"
+if [[ " $* " == *' ps -a -q cinema '* ]]; then echo mock-container; fi
+if [[ "${1:-}" == logs ]]; then
+  printf 'Caused by: java.lang.IllegalStateException: private-test-value\n'
+fi
 if [[ " $* " == *' pull '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_PULL_FAIL_TAG:-unset}" ]]; then exit 1; fi
 if [[ " $* " == *' up '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_FAIL_TAG:-unset}" ]]; then exit 1; fi
 if [[ " $* " == *' exec '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_HTTP_FAIL_TAG:-unset}" ]]; then exit 1; fi
@@ -41,7 +45,13 @@ deploy "$second" candidate.yml
 
 # An unhealthy release restores the last healthy config and still fails CI.
 export MOCK_FAIL_TAG="$failed"
-expect_failure deploy "$failed" candidate.yml
+output=$(expect_failure deploy "$failed" candidate.yml 2>&1)
+grep -q 'Caused by: java.lang.IllegalStateException$' <<< "$output"
+if grep -q 'private-test-value' <<< "$output"; then
+  echo 'Startup failure leaked raw application logs.' >&2
+  exit 1
+fi
+grep -q 'private-test-value' ".startup-failure-$failed.log"
 [[ $(cat .deployed-tag) == "$second" ]]
 grep -q "^$second .*\.deployed-compose.yml up -d --wait --wait-timeout 180 cinema$" "$MOCK_LOG"
 unset MOCK_FAIL_TAG

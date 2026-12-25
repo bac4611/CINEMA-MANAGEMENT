@@ -61,10 +61,27 @@ healthy() {
   return 1
 }
 
+log_failed_startup() {
+  local image_tag=$1 compose_file=$2 container_id log_file
+  container_id=$(compose "$image_tag" "$compose_file" ps -a -q cinema) || return 0
+  [[ -n "$container_id" ]] || return 0
+  docker inspect --format 'Container status={{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' \
+    "$container_id" || true
+  log_file="$PWD/.startup-failure-$image_tag.log"
+  if docker logs --tail 250 "$container_id" > "$log_file" 2>&1; then
+    echo "Startup log saved on VPS: $log_file" >&2
+    # Only exception class names go to CI. Exception messages may contain credentials.
+    grep -oE '^Caused by: [A-Za-z0-9_.]+(Exception|Error)' "$log_file" | sort -u >&2 || true
+    if grep -q 'Turnstile requires both the site key and the secret key' "$log_file"; then
+      echo 'Startup failed: Turnstile is enabled but a key is missing.' >&2
+    fi
+  fi
+}
+
 if ! healthy "$tag" "$candidate"; then
   echo 'Deployment failed its health check.' >&2
   compose "$tag" "$candidate" ps || true
-  # Inspect application logs directly on the VPS: they may contain credentials.
+  log_failed_startup "$tag" "$candidate"
   if [[ -n "$previous_tag" ]]; then
     echo "Restoring previous healthy release: $previous_tag" >&2
     if ! healthy "$previous_tag" "$PWD/.deployed-compose.yml"; then
