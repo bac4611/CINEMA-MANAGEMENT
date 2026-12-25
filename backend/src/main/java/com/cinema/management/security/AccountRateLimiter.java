@@ -19,7 +19,7 @@ import java.util.List;
 public class AccountRateLimiter {
     public enum Scope {
         LOGIN_IP(60), REGISTER_IP(60), RECOVERY_IP(60),
-        LOGIN_ACCOUNT(60), EMAIL_RECIPIENT(600), EMAIL_TOTAL(60);
+        LOGIN_ACCOUNT(60), EMAIL_RECIPIENT(600), EMAIL_TOTAL(60), CATALOG_IP(60);
 
         final int seconds;
 
@@ -43,6 +43,7 @@ public class AccountRateLimiter {
 
     private final StringRedisTemplate redis;
     private final boolean enabled;
+    private final boolean catalogEnabled;
     private final String prefix;
     private final int[] limits;
 
@@ -54,18 +55,21 @@ public class AccountRateLimiter {
                               @Value("${cinema.account-rate-limit.recovery-ip:10}") int recoveryIp,
                               @Value("${cinema.account-rate-limit.login-account:10}") int loginAccount,
                               @Value("${cinema.account-rate-limit.email-recipient:4}") int emailRecipient,
-                              @Value("${cinema.account-rate-limit.email-total:60}") int emailTotal) {
+                              @Value("${cinema.account-rate-limit.email-total:60}") int emailTotal,
+                              @Value("${cinema.catalog-rate-limit.enabled:false}") boolean catalogEnabled,
+                              @Value("${cinema.catalog-rate-limit.requests-per-minute:120}") int catalogIp) {
         this.redis = redis;
         this.enabled = enabled;
+        this.catalogEnabled = catalogEnabled;
         this.prefix = prefix + "account-rate-limit:";
-        this.limits = new int[]{loginIp, registerIp, recoveryIp, loginAccount, emailRecipient, emailTotal};
+        this.limits = new int[]{loginIp, registerIp, recoveryIp, loginAccount, emailRecipient, emailTotal, catalogIp};
         for (int limit : limits) {
             if (limit < 1) throw new IllegalArgumentException("Account rate limits must be positive");
         }
     }
 
     public void require(Scope scope, String identity) {
-        if (!enabled) return;
+        if (!(scope == Scope.CATALOG_IP ? catalogEnabled : enabled)) return;
         String key = prefix + scope.name() + ":" + digest(identity);
         Long retry;
         try {
@@ -73,11 +77,11 @@ public class AccountRateLimiter {
                     Integer.toString(scope.seconds));
         } catch (DataAccessException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Account protection is temporarily unavailable", exception);
+                    "Rate limiting is temporarily unavailable", exception);
         }
         if (retry == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Account protection is temporarily unavailable");
+                    "Rate limiting is temporarily unavailable");
         }
         if (retry > 0) throw new RateLimitExceeded(retry);
     }

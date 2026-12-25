@@ -2,6 +2,7 @@ package com.cinema.management.config;
 
 import com.cinema.management.controller.account.AccountApiController;
 import com.cinema.management.controller.account.AccountController;
+import com.cinema.management.controller.home.HomeController;
 import com.cinema.management.security.AccountRateLimiter;
 import com.cinema.management.security.AccountRateLimiter.Scope;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +36,12 @@ public class AccountRateLimitConfiguration implements WebMvcConfigurer {
                         default -> null;
                     };
                     if (scope != null) limits.require(scope, request.getRemoteAddr());
+                }
+                if (handler instanceof HandlerMethod page
+                        && HomeController.class.isAssignableFrom(page.getBeanType())
+                        && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
+                        && ("index".equals(page.getMethod().getName()) || "movie".equals(page.getMethod().getName()))) {
+                    limits.require(Scope.CATALOG_IP, request.getRemoteAddr());
                 }
                 return true;
             }

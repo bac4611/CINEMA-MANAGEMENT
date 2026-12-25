@@ -21,11 +21,16 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
-@SpringBootTest(properties = "cinema.account-rate-limit.enabled=true")
+@SpringBootTest(properties = {
+        "cinema.account-rate-limit.enabled=true",
+        "cinema.catalog-rate-limit.enabled=true"
+})
 class AccountRateLimitIntegrationTests {
     @Autowired private WebApplicationContext context;
     @Autowired private AccountRateLimiter limits;
@@ -45,6 +50,22 @@ class AccountRateLimitIntegrationTests {
         verify(redis, times(4)).execute(any(RedisScript.class),
                 argThat(keys -> keys.size() == 1 && keys.getFirst().contains("LOGIN_IP:")),
                 eq("30"), eq("60"));
+    }
+
+    @Test
+    void publicCatalogPagesShareAnIpBudgetAndReturnRetryAfter() throws Exception {
+        when(redis.execute(any(RedisScript.class), anyList(), eq("120"), eq("60"))).thenReturn(17L);
+        var mvc = webAppContextSetup(context).apply(springSecurity()).build();
+
+        mvc.perform(get("/home")).andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "17"));
+        mvc.perform(get("/movies")).andExpect(status().isTooManyRequests());
+        mvc.perform(head("/movies")).andExpect(status().isTooManyRequests());
+
+        var keys = org.mockito.ArgumentCaptor.<java.util.List<String>>captor();
+        verify(redis, times(3)).execute(any(RedisScript.class), keys.capture(), eq("120"), eq("60"));
+        assertEquals(1, keys.getAllValues().stream().distinct().count());
+        org.junit.jupiter.api.Assertions.assertTrue(keys.getValue().getFirst().contains("CATALOG_IP:"));
     }
 
     @Test
@@ -74,7 +95,7 @@ class AccountRateLimitIntegrationTests {
         try {
             var template = new StringRedisTemplate(factory);
             var limiter = new AccountRateLimiter(template, true, "test:" + UUID.randomUUID() + ":",
-                    2, 2, 2, 2, 2, 2);
+                    2, 2, 2, 2, 2, 2, true, 2);
             limiter.require(Scope.EMAIL_RECIPIENT, "person@example.com");
             limiter.require(Scope.EMAIL_RECIPIENT, "person@example.com");
 
