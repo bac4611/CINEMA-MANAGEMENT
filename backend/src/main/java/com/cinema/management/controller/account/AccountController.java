@@ -6,12 +6,18 @@ import com.cinema.management.model.viewmodel.account.AuthViewModel;
 import com.cinema.management.model.viewmodel.account.ForgotPasswordViewModel;
 import com.cinema.management.model.viewmodel.account.ResetPasswordViewModel;
 import com.cinema.management.service.account.AccountService;
+import com.cinema.management.service.account.EmailChangeService;
 import com.cinema.management.service.authentication.AccountTurnstile;
 import com.cinema.management.service.authentication.UserSignInService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataAccessException;
+import org.springframework.mail.MailException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.WebAttributes;
@@ -34,13 +40,15 @@ public class AccountController {
     private final UserSignInService signIn;
     private final Validator validator;
     private final AccountTurnstile turnstile;
+    private final EmailChangeService emailChange;
 
     public AccountController(AccountService accounts, UserSignInService signIn, Validator validator,
-                             AccountTurnstile turnstile) {
+                             AccountTurnstile turnstile, EmailChangeService emailChange) {
         this.accounts = accounts;
         this.signIn = signIn;
         this.validator = validator;
         this.turnstile = turnstile;
+        this.emailChange = emailChange;
     }
 
     @ModelAttribute("turnstileSiteKey")
@@ -272,7 +280,6 @@ public class AccountController {
         }
         var form = new ProfileRequest();
         form.setFullName(profile.fullName());
-        form.setEmail(profile.email());
         form.setPhoneNumber(profile.phoneNumber());
         form.setDateOfBirth(profile.dateOfBirth());
         model.addAttribute("profile", form);
@@ -300,6 +307,59 @@ public class AccountController {
         }
         request.getSession().setAttribute("UserFullName", form.getFullName().trim());
         flash.addFlashAttribute("successMessage", "Cập nhật thông tin thành công.");
+        return "redirect:/account/profile";
+    }
+
+    @PostMapping("/account/change-email")
+    public String requestEmailChange(
+            @RequestParam("newEmail") @NotBlank @Email @Size(max = 200) String newEmail,
+            HttpServletRequest request, RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) return "redirect:/account/login";
+        if (!signIn.wasRecentlyAuthenticated(request.getSession(false))) {
+            flash.addFlashAttribute("alertError", "Vui lòng đăng xuất và đăng nhập lại trước khi đổi email.");
+            return "redirect:/account/profile";
+        }
+        try {
+            boolean sent = emailChange.request(userId, newEmail);
+            if (sent) {
+                flash.addFlashAttribute("alertSuccess", "Hãy kiểm tra email mới để xác nhận thay đổi.");
+            } else {
+                flash.addFlashAttribute("alertError", "Không thể dùng địa chỉ email này.");
+            }
+        } catch (DataAccessException | MailException | java.util.concurrent.CompletionException exception) {
+            flash.addFlashAttribute("alertError", "Chưa gửi được email xác nhận. Vui lòng thử lại sau.");
+        }
+        return "redirect:/account/profile";
+    }
+
+    @GetMapping("/account/confirm-email-change")
+    public String emailChangeConfirmation(@RequestParam String token, HttpServletRequest request,
+                                          HttpServletResponse response, Model model) {
+        if (currentUserId(request) == null) return "redirect:/account/login";
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Referrer-Policy", "no-referrer");
+        model.addAttribute("token", token);
+        return "account/confirm-email-change";
+    }
+
+    @PostMapping("/account/confirm-email-change")
+    public String confirmEmailChange(@RequestParam String token, HttpServletRequest request,
+                                     RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) return "redirect:/account/login";
+        try {
+            if (emailChange.confirm(userId, token)) {
+                request.getSession(false).invalidate();
+                SecurityContextHolder.clearContext();
+                flash.addFlashAttribute("alertSuccess", "Đã đổi email. Vui lòng đăng nhập lại.");
+                return "redirect:/account/login";
+            }
+        } catch (DataAccessException exception) {
+            flash.addFlashAttribute("alertError", "Chưa đổi được email. Vui lòng gửi yêu cầu mới.");
+            return "redirect:/account/profile";
+        }
+        flash.addFlashAttribute("alertError", "Liên kết hết hạn, đã được sử dụng hoặc không khớp với tài khoản.");
         return "redirect:/account/profile";
     }
 

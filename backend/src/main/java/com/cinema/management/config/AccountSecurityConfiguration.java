@@ -55,7 +55,7 @@ public class AccountSecurityConfiguration {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/GoogleAuth/**", "/google-auth/**",
                                 "/oauth2/**", "/login/oauth2/**").permitAll()
-                        .requestMatchers("/Account/Profile", "/Account/profile", "/account/Profile", "/account/profile")
+                        .requestMatchers("/Account/Profile", "/Account/profile", "/account/Profile", "/account/profile", "/account/change-email", "/account/confirm-email-change")
                         .authenticated()
                         .requestMatchers("/admin", "/admin/**", "/Admin", "/Admin/**").hasRole("Admin")
                         .requestMatchers("/staff", "/staff/**", "/Staff", "/Staff/**").hasAnyRole("Staff", "Admin")

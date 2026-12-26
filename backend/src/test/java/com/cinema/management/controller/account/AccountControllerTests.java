@@ -2,6 +2,7 @@ package com.cinema.management.controller.account;
 
 import com.cinema.management.model.entity.account.User;
 import com.cinema.management.service.account.AccountService;
+import com.cinema.management.service.account.EmailChangeService;
 import com.cinema.management.service.authentication.JwtTokenResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountControllerTests {
     @Autowired private WebApplicationContext context;
     @MockitoBean private AccountService accounts;
+    @MockitoBean private EmailChangeService emailChange;
     private MockMvc mvc;
 
     @BeforeEach
@@ -113,6 +115,39 @@ class AccountControllerTests {
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/account/login"));
         mvc.perform(get("/account/profile"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void emailChangeRequiresRecentSignInAndConfirmationRequiresCsrf() throws Exception {
+        var session = new org.springframework.mock.web.MockHttpSession();
+        session.setAttribute("UserID", 42);
+        var customer = user("old@example.com").roles("KhachHang");
+        mvc.perform(post("/account/change-email").session(session).with(customer).with(csrf())
+                        .param("newEmail", "new@example.com"))
+                .andExpect(redirectedUrl("/account/profile"));
+        verifyNoInteractions(emailChange);
+
+        session.setAttribute("AccountAuthenticatedAt", Instant.now());
+        when(emailChange.request(42, "new@example.com")).thenReturn(true);
+        mvc.perform(post("/account/change-email").session(session).with(customer).with(csrf())
+                        .param("newEmail", "new@example.com"))
+                .andExpect(redirectedUrl("/account/profile"))
+                .andExpect(flash().attributeExists("alertSuccess"));
+
+        mvc.perform(get("/account/confirm-email-change").session(session).with(customer).param("token", "link-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(view().name("account/confirm-email-change"));
+        mvc.perform(post("/account/confirm-email-change").session(session).with(customer).param("token", "link-token"))
+                .andExpect(status().isForbidden());
+        verify(emailChange, never()).confirm(anyInt(), anyString());
+
+        when(emailChange.confirm(42, "link-token")).thenReturn(true);
+        mvc.perform(post("/account/confirm-email-change").session(session).with(customer).with(csrf())
+                        .param("token", "link-token"))
+                .andExpect(redirectedUrl("/account/login"));
+        verify(emailChange).confirm(42, "link-token");
+        org.junit.jupiter.api.Assertions.assertTrue(session.isInvalid());
     }
 
     @Test

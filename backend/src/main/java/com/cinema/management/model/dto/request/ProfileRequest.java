@@ -14,9 +14,6 @@ public class ProfileRequest {
     @Pattern(regexp = "^[\\p{L}\\s]+$", message = "Họ tên chỉ được chứa chữ cái và khoảng trắng")
     private String fullName;
 
-    @NotBlank @Email
-    private String email;
-
     @NotBlank
     @Pattern(regexp = "^0[0-9]{9}$", message = "Số điện thoại phải có 10 chữ số và bắt đầu bằng 0")
     private String phoneNumber;

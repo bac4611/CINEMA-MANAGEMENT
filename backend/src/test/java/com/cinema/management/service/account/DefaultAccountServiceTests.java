@@ -157,7 +157,6 @@ class DefaultAccountServiceTests {
         when(users.findById(42)).thenReturn(Optional.of(user));
         ProfileRequest form = new ProfileRequest();
         form.setFullName(" Updated Name ");
-        form.setEmail(user.getEmail());
         form.setPhoneNumber("0901234567");
         assertTrue(service.updateProfile(42, form));
         assertEquals("Updated Name", user.getFullName());

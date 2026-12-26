@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/main :: layout(~{::title}, ~{::link}, ~{::main}, ~{::script})}">
+<head><title>Xác nhận đổi email - COSMOS Cinema</title><link rel="stylesheet" th:href="@{/css/auth.css}"></head>
+<body><main>
+    <section class="auth-wrapper"><div class="auth-container"><div class="auth-card">
+        <h1 class="auth-state-title">Xác nhận đổi email</h1>
+        <p class="auth-state-text">Sau khi xác nhận, bạn sẽ đăng nhập lại bằng địa chỉ email mới.</p>
+        <form class="auth-state-form" th:action="@{/account/confirm-email-change}" method="post">
+            <input type="hidden" name="token" th:value="${token}">
+            <button type="submit" class="btn btn-submit">Xác nhận đổi email</button>
+        </form>
+        <a class="auth-secondary-link" th:href="@{/account/profile}">Quay lại hồ sơ</a>
+    </div></div></section>
+</main><script></script></body></html>

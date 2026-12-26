@@ -271,7 +271,6 @@ public class DefaultAccountService implements AccountService {
             return false;
         }
         user.setFullName(model.getFullName().trim());
-        user.setEmail(normalizeEmail(model.getEmail()));
         user.setPhoneNumber(model.getPhoneNumber().trim());
         user.setDateOfBirth(model.getDateOfBirth());
         users.saveAndFlush(user);

@@ -10,11 +10,20 @@ import org.springframework.security.web.context.*;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 @Service
 public class UserSignInService {
     private static final Duration REMEMBER_ME_DURATION = Duration.ofDays(30);
+
+    private static final Duration RECENT_AUTH_WINDOW = Duration.ofMinutes(5);
+    private static final String AUTHENTICATED_AT = "AccountAuthenticatedAt";
+
+    public boolean wasRecentlyAuthenticated(HttpSession session) {
+        if (session == null || !(session.getAttribute(AUTHENTICATED_AT) instanceof Instant signedInAt)) return false;
+        return signedInAt.plus(RECENT_AUTH_WINDOW).isAfter(Instant.now());
+    }
 
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
@@ -26,6 +35,7 @@ public class UserSignInService {
             boolean rememberMe) {
         HttpSession session = request.getSession(true);
         request.changeSessionId();
+        session.setAttribute(AUTHENTICATED_AT, Instant.now());
         session.setAttribute("UserEmail", user.getEmail());
         session.setAttribute("UserFullName", user.getFullName());
         session.setAttribute("UserRole", user.getRole());

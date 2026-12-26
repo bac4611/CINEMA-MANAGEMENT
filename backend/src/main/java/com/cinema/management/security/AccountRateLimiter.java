@@ -19,7 +19,7 @@ import java.util.List;
 public class AccountRateLimiter {
     public enum Scope {
         LOGIN_IP(60), REGISTER_IP(60), RECOVERY_IP(60),
-        LOGIN_ACCOUNT(60), EMAIL_RECIPIENT(600), EMAIL_TOTAL(60), CATALOG_IP(60);
+        LOGIN_ACCOUNT(60), EMAIL_RECIPIENT(600), EMAIL_TOTAL(60), CATALOG_IP(60), EMAIL_CHANGE_ACCOUNT(600);
 
         final int seconds;
 
@@ -62,7 +62,7 @@ public class AccountRateLimiter {
         this.enabled = enabled;
         this.catalogEnabled = catalogEnabled;
         this.prefix = prefix + "account-rate-limit:";
-        this.limits = new int[]{loginIp, registerIp, recoveryIp, loginAccount, emailRecipient, emailTotal, catalogIp};
+        this.limits = new int[]{loginIp, registerIp, recoveryIp, loginAccount, emailRecipient, emailTotal, catalogIp, 4};
         for (int limit : limits) {
             if (limit < 1) throw new IllegalArgumentException("Account rate limits must be positive");
         }
