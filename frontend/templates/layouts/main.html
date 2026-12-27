@@ -25,6 +25,14 @@
                 <a class="cosmos-nav-link" th:href="@{/ticket-pricing}">Giá vé</a>
                 <a class="cosmos-nav-link" th:href="@{/booking}">Đặt vé</a>
             </div>
+            <details class="cosmos-mobile-menu d-lg-none">
+                <summary>Menu</summary>
+                <div>
+                    <a class="cosmos-nav-link" th:href="@{/movies}">Phim</a>
+                    <a class="cosmos-nav-link" th:href="@{/ticket-pricing}">Giá vé</a>
+                    <a class="cosmos-nav-link" th:href="@{/booking}">Đặt vé</a>
+                </div>
+            </details>
             <div class="d-flex align-items-center gap-2" th:if="${session.UserEmail != null}">
                 <span class="cosmos-welcome">
                     <span class="cosmos-welcome-label">Chào mừng</span>

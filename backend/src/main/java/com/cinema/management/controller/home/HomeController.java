@@ -1,6 +1,8 @@
 package com.cinema.management.controller.home;
 
 import com.cinema.management.model.viewmodel.home.MovieReviewFormViewModel;
+import com.cinema.management.model.viewmodel.home.MovieViewModel;
+import java.util.List;
 import com.cinema.management.service.home.HomeService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -21,18 +23,38 @@ public class HomeController {
     }
 
     @GetMapping("/home")
-    public String index(Model model) {
-        model.addAttribute("movies", home.getHomeMovies());
+    public String index(@RequestParam(defaultValue = "1") int page, Model model) {
+        var movies = home.getHomeMovies();
+        var catalog = MoviePage.of(movies, page);
+        model.addAttribute("movies", catalog.items());
+        model.addAttribute("heroMovies", movies.stream().limit(4).toList());
+        model.addAttribute("catalogPage", catalog);
         return "home/index";
     }
 
     @GetMapping("/movies")
-    public String movie(Model model) {
+    public String movie(@RequestParam(defaultValue = "1") int nowPage,
+                        @RequestParam(defaultValue = "1") int soonPage, Model model) {
         var catalog = home.getMovieCatalog();
         model.addAttribute("movies", catalog.featured());
-        model.addAttribute("allNowShowingMovies", catalog.nowShowing());
-        model.addAttribute("allComingSoonMovies", catalog.comingSoon());
+        var now = MoviePage.of(catalog.nowShowing(), nowPage);
+        model.addAttribute("allNowShowingMovies", now.items());
+        model.addAttribute("nowCatalogPage", now);
+        var soon = MoviePage.of(catalog.comingSoon(), soonPage);
+        model.addAttribute("allComingSoonMovies", soon.items());
+        model.addAttribute("soonCatalogPage", soon);
         return "home/movie";
+    }
+
+    public record MoviePage(List<MovieViewModel> items, int number, int pages) {
+        private static final int SIZE = 10;
+
+        static MoviePage of(List<MovieViewModel> movies, int requestedPage) {
+            int pages = Math.max(1, Math.ceilDiv(movies.size(), SIZE));
+            int number = Math.max(1, Math.min(pages, requestedPage));
+            int start = (number - 1) * SIZE;
+            return new MoviePage(movies.subList(start, Math.min(start + SIZE, movies.size())), number, pages);
+        }
     }
 
     @GetMapping("/movies/details/{id}")

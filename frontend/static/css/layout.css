@@ -78,3 +78,58 @@ header {
     padding-top: 0.85rem !important;
   }
 }
+
+.catalog-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-block: 1.5rem;
+    color: #f5e5cf;
+}
+
+.catalog-pagination a,
+.cosmos-mobile-menu summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid #786146;
+    border-radius: 6px;
+    color: #f3d3a6;
+    text-decoration: none;
+}
+
+.catalog-pagination a:focus-visible,
+.cosmos-mobile-menu summary:focus-visible {
+    outline: 2px solid #f3d3a6;
+    outline-offset: 3px;
+}
+
+.cosmos-mobile-menu { position: relative; color: #f3d3a6; }
+.cosmos-mobile-menu summary { cursor: pointer; }
+.cosmos-mobile-menu summary::-webkit-details-marker { display: none; }
+
+.cosmos-mobile-menu > div {
+    position: absolute;
+    z-index: 1;
+    inset-inline-end: 0;
+    min-width: 8rem;
+    padding: 0.25rem 0.75rem;
+    background: #191613;
+    border: 1px solid #786146;
+    border-radius: 6px;
+}
+
+.cosmos-mobile-menu a { display: flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 767px) {
+    .custom-navbar {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: #151311;
+    }
+    .custom-navbar .container-fluid { gap: 0.5rem; }
+    .cosmos-welcome { display: none; }
+}

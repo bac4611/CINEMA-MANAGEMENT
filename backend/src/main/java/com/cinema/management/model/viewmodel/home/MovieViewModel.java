@@ -32,5 +32,39 @@ public class MovieViewModel {
     private String languageName = "";
     private Integer countryId;
     private String countryName = "";
+
+    private static final java.util.regex.Pattern TMDB_POSTER = java.util.regex.Pattern.compile(
+            "https://image\\.tmdb\\.org/t/p/(?:original|w[0-9]+)/([A-Za-z0-9_.-]+)");
+
+    public String getCardPosterUrl() {
+        String url = posterUrl == null ? "" : posterUrl.trim();
+        var match = TMDB_POSTER.matcher(url);
+        if (match.matches()) return tmdbPoster("w342", match.group(1));
+        if (url.startsWith("https://") || (url.startsWith("/") && !url.startsWith("//") && !url.contains("\\"))) {
+            return url;
+        }
+        return "/images/posters/placeholder.svg";
+    }
+
+    public String getHeroPosterUrl() {
+        var match = TMDB_POSTER.matcher(posterUrl == null ? "" : posterUrl.trim());
+        return match.matches() ? tmdbPoster("w780", match.group(1)) : getCardPosterUrl();
+    }
+
+    public String getCardPosterSrcset() {
+        var match = TMDB_POSTER.matcher(posterUrl == null ? "" : posterUrl.trim());
+        if (!match.matches()) return null;
+        String file = match.group(1);
+        return tmdbPoster("w185", file) + " 185w, " + tmdbPoster("w342", file) + " 342w, "
+                + tmdbPoster("w500", file) + " 500w";
+    }
+
+    public String getGenreLabel() {
+        return genre == null || genre.isBlank() ? "Chưa phân loại" : genre;
+    }
+
+    private static String tmdbPoster(String size, String file) {
+        return "https://image.tmdb.org/t/p/" + size + "/" + file;
+    }
 }
 

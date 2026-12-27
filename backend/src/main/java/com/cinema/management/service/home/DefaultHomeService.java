@@ -49,7 +49,7 @@ public class DefaultHomeService implements HomeService {
     @Override
     @Transactional(readOnly = true)
     public List<MovieViewModel> getHomeMovies() {
-        return loadMovieCards();
+        return loadMovieCards().stream().sorted(Comparator.comparingInt(MovieViewModel::getMovieId)).toList();
     }
 
     @Override
@@ -63,17 +63,20 @@ public class DefaultHomeService implements HomeService {
         List<MovieViewModel> featured = shuffled.stream().limit(4).toList();
         List<MovieViewModel> nowShowing = all.stream()
                 .filter(movie -> movie.getReleaseDate() != null && !movie.getReleaseDate().isAfter(today))
-                .sorted(Comparator.comparing(MovieViewModel::getTitle, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing(MovieViewModel::getTitle, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparingInt(MovieViewModel::getMovieId))
                 .toList();
         List<MovieViewModel> comingSoon = all.stream()
                 .filter(movie -> movie.getReleaseDate() != null && movie.getReleaseDate().isAfter(today))
                 .sorted(Comparator.comparing(MovieViewModel::getReleaseDate)
-                        .thenComparing(MovieViewModel::getTitle, String.CASE_INSENSITIVE_ORDER))
+                        .thenComparing(MovieViewModel::getTitle, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparingInt(MovieViewModel::getMovieId))
                 .toList();
 
         return new MovieCatalog(featured,
                 nowShowing.isEmpty() ? featured.stream()
-                        .sorted(Comparator.comparing(MovieViewModel::getTitle, String.CASE_INSENSITIVE_ORDER)).toList()
+                        .sorted(Comparator.comparing(MovieViewModel::getTitle, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparingInt(MovieViewModel::getMovieId)).toList()
                         : nowShowing,
                 comingSoon);
     }
@@ -82,7 +85,7 @@ public class DefaultHomeService implements HomeService {
         return movieCatalog.getCards().stream().map(card -> {
             MovieViewModel model = new MovieViewModel();
             model.setMovieId(card.movieId());
-            model.setTitle(card.title());
+            model.setTitle(Objects.toString(card.title(), "Phim chưa có tên"));
             model.setDuration(card.duration());
             model.setPosterUrl(card.posterUrl());
             model.setSynopsis(card.synopsis());

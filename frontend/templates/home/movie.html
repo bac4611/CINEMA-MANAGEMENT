@@ -4,7 +4,6 @@
 <head>
   <title>Phim - COSMOS Cinema</title>
   <link rel="stylesheet" th:href="@{/css/movie.css}">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
 <main class="movies-page movie-page">
@@ -12,9 +11,9 @@
     <div class="movie-hero__viewport" id="movieHeroTrack">
       <article th:each="movie,stat : ${movies}"
                class="movie-hero__slide"
-               th:classappend="${stat.first} ? ' is-active'"
-               th:style="|--hero-poster:url('${#strings.isEmpty(movie.posterUrl) ? '/images/posters/poster1.png' : movie.posterUrl}')|"
-               th:attr="aria-hidden=${!stat.first}">
+               th:classappend="${stat.first} ? 'is-active'"
+               th:attr="aria-hidden=${!stat.first},inert=${!stat.first ? 'inert' : null}">
+        <img class="movie-hero__backdrop" th:src="${stat.first ? movie.heroPosterUrl : null}" th:attr="data-slide-poster=${stat.first ? null : movie.heroPosterUrl}" data-catalog-poster width="780" height="1170" decoding="async" th:fetchpriority="${stat.first ? 'high' : null}" alt="">
         <div class="movie-hero__content">
           <span class="movie-eyebrow movie-eyebrow--live">COSMOS tuyển chọn</span>
           <h1 th:text="${movie.title}"></h1>
@@ -33,21 +32,24 @@
           </div>
         </div>
         <a class="movie-hero__poster" th:href="@{/movies/details(id=${movie.movieId})}">
-          <img th:src="${#strings.isEmpty(movie.posterUrl) ? '/images/posters/poster1.png' : movie.posterUrl}"
+          <img th:src="${stat.first ? movie.heroPosterUrl : null}" th:attr="data-slide-poster=${stat.first ? null : movie.heroPosterUrl}" data-catalog-poster width="780" height="1170" decoding="async"
                th:alt="|Poster ${movie.title}|">
         </a>
       </article>
     </div>
-    <button type="button" class="movie-hero__arrow movie-hero__arrow--prev" data-movie-slide="-1" aria-label="Phim trước">‹</button>
-    <button type="button" class="movie-hero__arrow movie-hero__arrow--next" data-movie-slide="1" aria-label="Phim tiếp theo">›</button>
-    <div class="movie-hero__dots" aria-label="Chọn phim nổi bật">
+    <button type="button" th:if="${#lists.size(movies) > 1}" class="movie-hero__arrow movie-hero__arrow--prev" data-movie-slide="-1" aria-label="Phim trước">‹</button>
+    <button type="button" th:if="${#lists.size(movies) > 1}" class="movie-hero__arrow movie-hero__arrow--next" data-movie-slide="1" aria-label="Phim tiếp theo">›</button>
+    <div th:if="${#lists.size(movies) > 1}" class="movie-hero__dots" aria-label="Chọn phim nổi bật">
       <button th:each="movie,stat : ${movies}" type="button" class="movie-hero__dot"
-              th:classappend="${stat.first} ? ' is-active'"
+              th:classappend="${stat.first} ? 'is-active'"
               th:attr="data-movie-dot=${stat.index},aria-label=|Phim ${stat.count}|,aria-current=${stat.first}"></button>
     </div>
   </section>
 
-  <section class="movie-section movie-catalog">
+  <nav class="movie-shell catalog-pagination" aria-label="Danh mục phim">
+    <a href="#now-showing">Đang chiếu</a><a href="#coming-soon">Sắp chiếu</a>
+  </nav>
+  <section class="movie-section movie-catalog" id="now-showing">
     <div class="movie-shell">
       <header class="movie-section__header movie-section__header--large">
         <div><span class="movie-eyebrow">Tại rạp</span><h2>Phim đang chiếu</h2><p>Chọn bộ phim và suất chiếu phù hợp với bạn.</p></div>
@@ -55,14 +57,14 @@
       <div th:if="${!#lists.isEmpty(allNowShowingMovies)}" class="movie-card-grid movie-card-grid--wide">
         <article th:each="movie : ${allNowShowingMovies}" class="movie-card">
           <a class="movie-card__poster" th:href="@{/movies/details(id=${movie.movieId})}">
-            <img th:src="${#strings.isEmpty(movie.posterUrl) ? '/images/posters/poster1.png' : movie.posterUrl}"
+            <img th:src="${movie.cardPosterUrl}" th:srcset="${movie.cardPosterSrcset}" data-catalog-poster width="342" height="513" decoding="async" sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) 25vw, 300px"
                  th:alt="${movie.title}" loading="lazy">
           </a>
           <div class="movie-card__body">
             <span class="movie-age" th:if="${!#strings.isEmpty(movie.ageRating)}" th:text="${movie.ageRating}"></span>
             <a class="movie-card__title" th:href="@{/movies/details(id=${movie.movieId})}" th:text="${movie.title}"></a>
-            <p th:text="|${movie.genre} · ${movie.duration} phút|"></p>
-            <div class="movie-card__rating"><span><i class="fa-solid fa-star"></i><span th:text="${movie.reviewCount > 0 ? #numbers.formatDecimal(movie.averageRating,1,1) : 'Mới'}"></span></span></div>
+            <p th:text="|${movie.genreLabel} · ${movie.duration} phút|"></p>
+            <div class="movie-card__rating"><span><span aria-hidden="true">★</span><span th:text="${movie.reviewCount > 0 ? #numbers.formatDecimal(movie.averageRating,1,1) : 'Mới'}"></span></span></div>
             <div class="movie-card__actions">
               <a class="movie-card__button movie-card__button--outline" th:href="@{/movies/details(id=${movie.movieId})}">Chi tiết</a>
               <form th:action="@{/booking/select-showtime}" method="get">
@@ -74,10 +76,15 @@
         </article>
       </div>
       <div th:if="${#lists.isEmpty(allNowShowingMovies)}" class="movie-empty"><h3>Chưa có phim đang chiếu.</h3></div>
+      <nav class="catalog-pagination" th:if="${nowCatalogPage.pages > 1}" aria-label="Phân trang phim đang chiếu">
+        <a th:if="${nowCatalogPage.number > 1}" th:href="@{/movies(nowPage=${nowCatalogPage.number - 1},soonPage=${soonCatalogPage.number})} + '#now-showing'" rel="prev">Trang trước</a>
+        <span th:text="|Trang ${nowCatalogPage.number} / ${nowCatalogPage.pages}|"></span>
+        <a th:if="${nowCatalogPage.number < nowCatalogPage.pages}" th:href="@{/movies(nowPage=${nowCatalogPage.number + 1},soonPage=${soonCatalogPage.number})} + '#now-showing'" rel="next">Trang sau</a>
+      </nav>
     </div>
   </section>
 
-  <section class="movie-section movie-catalog movie-catalog--coming">
+  <section class="movie-section movie-catalog movie-catalog--coming" id="coming-soon">
     <div class="movie-shell">
       <header class="movie-section__header">
         <div><span class="movie-eyebrow movie-eyebrow--upcoming">Sắp ra mắt</span><h2>Phim sắp chiếu</h2><p>Khám phá những câu chuyện chuẩn bị lên màn ảnh lớn.</p></div>
@@ -85,21 +92,27 @@
       <div th:if="${!#lists.isEmpty(allComingSoonMovies)}" class="movie-card-grid movie-card-grid--wide">
         <article th:each="movie : ${allComingSoonMovies}" class="movie-card">
           <a class="movie-card__poster" th:href="@{/movies/details(id=${movie.movieId})}">
-            <img th:src="${#strings.isEmpty(movie.posterUrl) ? '/images/posters/poster1.png' : movie.posterUrl}"
+            <img th:src="${movie.cardPosterUrl}" th:srcset="${movie.cardPosterSrcset}" data-catalog-poster width="342" height="513" decoding="async" sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) 25vw, 300px"
                  th:alt="${movie.title}" loading="lazy">
           </a>
           <div class="movie-card__body">
-            <span class="movie-date-badge" th:text="|Khởi chiếu ${#temporals.format(movie.releaseDate,'dd/MM/yyyy')}|"></span>
+            <span class="movie-date-badge" th:if="${movie.releaseDate != null}" th:text="|Khởi chiếu ${#temporals.format(movie.releaseDate,'dd/MM/yyyy')}|"></span>
             <a class="movie-card__title" th:href="@{/movies/details(id=${movie.movieId})}" th:text="${movie.title}"></a>
-            <p th:text="${movie.genre}"></p>
+            <p th:text="${movie.genreLabel}"></p>
             <a class="movie-card__button movie-card__button--outline" th:href="@{/movies/details(id=${movie.movieId})}">Xem chi tiết</a>
           </div>
         </article>
       </div>
       <div th:if="${#lists.isEmpty(allComingSoonMovies)}" class="movie-empty"><h3>Chưa có phim sắp chiếu.</h3></div>
+      <nav class="catalog-pagination" th:if="${soonCatalogPage.pages > 1}" aria-label="Phân trang phim sắp chiếu">
+        <a th:if="${soonCatalogPage.number > 1}" th:href="@{/movies(soonPage=${soonCatalogPage.number - 1},nowPage=${nowCatalogPage.number})} + '#coming-soon'" rel="prev">Trang trước</a>
+        <span th:text="|Trang ${soonCatalogPage.number} / ${soonCatalogPage.pages}|"></span>
+        <a th:if="${soonCatalogPage.number < soonCatalogPage.pages}" th:href="@{/movies(soonPage=${soonCatalogPage.number + 1},nowPage=${nowCatalogPage.number})} + '#coming-soon'" rel="next">Trang sau</a>
+      </nav>
     </div>
   </section>
 </main>
+<script defer th:src="@{/js/catalog-images.js}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const viewport = document.getElementById('movieHeroTrack');
@@ -116,6 +129,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const active = position === current;
       slide.classList.toggle('is-active', active);
       slide.setAttribute('aria-hidden', String(!active));
+      slide.toggleAttribute('inert', !active);
+      if (active) window.loadCatalogSlideImages?.(slide);
     });
     dots.forEach((dot, position) => {
       const active = position === current;
