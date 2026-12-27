@@ -1,310 +1,319 @@
 # COSMOS Cinema — Cinema Management System
 
-Ứng dụng quản lý rạp chiếu phim và đặt vé trực tuyến, xây dựng bằng **Java 21,
-Spring Boot, Spring Security, Thymeleaf và Microsoft SQL Server**. Dự án kết nối
-quy trình của khách hàng với hoạt động xếp lịch, quản lý phim, bắp nước và theo dõi
-doanh thu của rạp.
+An application for cinema management and online ticket booking, built with
+**Java 21, Spring Boot, Spring Security, Thymeleaf, and Microsoft SQL Server**.
+It connects the customer booking flow with showtime scheduling, film and
+concession management, and revenue reporting.
 
-**Website demo:** [https://bacdz.shop](https://bacdz.shop/)
+**Live demo:** [https://bacdz.shop](https://bacdz.shop/)
 
-**Mã nguồn:** [bac4611/CINEMA-MANAGEMENT](https://github.com/bac4611/CINEMA-MANAGEMENT)
+**Source code:** [bac4611/CINEMA-MANAGEMENT](https://github.com/bac4611/CINEMA-MANAGEMENT)
 
-## Giới thiệu dành cho nhà tuyển dụng
+## Project overview for recruiters
 
-Dự án triển khai một luồng nghiệp vụ xuyên suốt: khách chọn phim và suất chiếu,
-giữ ghế có thời hạn, chọn combo, thanh toán chuyển khoản và nhận vé khi backend
-xác nhận giao dịch. Nhân viên vận hành danh mục phim và lịch chiếu; quản trị viên
-quản lý nhân sự và xem thống kê kinh doanh.
+Customers choose a film and showtime, place a time-limited seat hold, select
+concession combos, pay by bank transfer, and receive tickets after the backend
+confirms the transaction. Staff manage the film catalog and showtimes.
+Administrators manage staff accounts and review business metrics.
 
-Các bài toán kỹ thuật được xử lý trong mã nguồn gồm:
+The project addresses the following technical problems.
 
-- Phân quyền theo vai trò, kết hợp đăng nhập web bằng session và API bằng JWT.
-- Quản lý thời hạn giữ chỗ tại server và xử lý tranh chấp ghế giữa các phiên đặt vé.
-- Tách yêu cầu thanh toán khỏi đơn đặt vé đã xác nhận; kiểm tra giao dịch webhook trùng.
-- Kiểm tra lịch chiếu chồng lấn trong cùng phòng, kể cả suất chiếu qua nửa đêm.
-- Dùng transaction, khóa dữ liệu và kiểm tra tồn kho khi hoàn tất đặt vé.
-- Đóng gói ứng dụng bằng Docker và triển khai lên VPS thông qua GitHub Actions.
+- Role-based access control with session-based web login and JWT-based API authentication.
+- Server-managed hold expiration and seat contention across booking sessions.
+- Separate records for payment requests and confirmed bookings, with duplicate webhook transaction checks.
+- Detection of overlapping showtimes in the same auditorium, including screenings that cross midnight.
+- Transactions, data locking, and inventory checks when finalizing bookings.
+- Docker packaging and VPS deployment through GitHub Actions.
 
-## Trải nghiệm bản demo
+## Try the demo
 
-| Trang | Đường dẫn |
+| Page | Link |
 | --- | --- |
-| Trang chủ | [bacdz.shop/home](https://bacdz.shop/home) |
-| Danh sách phim | [bacdz.shop/movies](https://bacdz.shop/movies) |
-| Lịch chiếu và đặt vé | [bacdz.shop/booking](https://bacdz.shop/booking) |
-| Bảng giá vé | [bacdz.shop/ticket-pricing](https://bacdz.shop/ticket-pricing) |
-| Đăng nhập | [bacdz.shop/account/login](https://bacdz.shop/account/login) |
-| Đăng ký | [bacdz.shop/account/register](https://bacdz.shop/account/register) |
+| Home | [bacdz.shop/home](https://bacdz.shop/home) |
+| Film catalog | [bacdz.shop/movies](https://bacdz.shop/movies) |
+| Showtimes and booking | [bacdz.shop/booking](https://bacdz.shop/booking) |
+| Ticket prices | [bacdz.shop/ticket-pricing](https://bacdz.shop/ticket-pricing) |
+| Sign in | [bacdz.shop/account/login](https://bacdz.shop/account/login) |
+| Register | [bacdz.shop/account/register](https://bacdz.shop/account/register) |
 
-Có thể bắt đầu bằng việc duyệt phim, xem chi tiết, chọn suất chiếu và trải nghiệm
-sơ đồ ghế. Các bước đặt vé yêu cầu tài khoản theo luồng của ứng dụng. Khu vực
-Staff và Admin được bảo vệ bằng phân quyền, không công khai tài khoản quản trị.
+Browse the catalog, open a film's details, select a showtime, and explore the
+seat map. Completing a booking requires an account. Access to the Staff and
+Admin areas requires the appropriate role. Administrator accounts are private.
 
-Google OAuth, gửi email và thanh toán tự động phụ thuộc cấu hình tích hợp trên
-server. Danh mục phim, lịch chiếu và kết quả gợi ý phụ thuộc dữ liệu của bản demo.
+Google OAuth, email delivery, and automatic payment confirmation depend on the
+server's integration settings. The available films, showtimes, and recommendations
+depend on the demo database.
 
-## Vai trò và phạm vi nghiệp vụ
+## Roles and permissions
 
-| Vai trò | Chức năng chính |
+| Role | Main capabilities |
 | --- | --- |
-| Khách truy cập | Xem phim, thông tin chi tiết, lịch chiếu, bảng giá; sử dụng công cụ gợi ý phim; đăng ký tài khoản. |
-| Khách hàng — `KhachHang` | Đăng nhập, quản lý hồ sơ, đặt vé, chọn ghế và combo, thanh toán, xem lịch sử đặt vé và đánh giá phim. |
-| Nhân viên — `Staff` | Thêm/sửa/xóa phim theo ràng buộc dữ liệu; lập lịch chiếu; xem trạng thái phòng và ghế; quản lý danh mục, giá và tồn kho combo. |
-| Quản trị viên — `Admin` | Xem thống kê doanh thu/vé, quản lý tài khoản nhân viên, cập nhật thông tin quản trị và truy cập nghiệp vụ Staff. |
+| Visitor | Browse films, details, showtimes, and prices, use the recommendation tool, and register an account. |
+| Customer — `KhachHang` | Sign in, manage a profile, book tickets, choose seats and combos, pay, view booking history, and review films. |
+| Staff — `Staff` | Add, edit, and delete films subject to data constraints, schedule showtimes, inspect auditorium and seat status, and manage concession items, prices, and inventory. |
+| Administrator — `Admin` | Review revenue and ticket metrics, manage staff accounts, update the administrator profile, and use Staff features. |
 
-## Nghiệp vụ khách hàng
+## Customer features
 
-### 1. Khám phá phim
+### 1. Discover films
 
-- Xem phim đang chiếu và sắp chiếu.
-- Xem poster, nội dung, thời lượng, phân loại độ tuổi, thể loại, ngôn ngữ,
-  quốc gia, diễn viên và đạo diễn theo dữ liệu đã nhập.
-- Xem lịch chiếu theo ngày và phim; chọn suất chiếu để bắt đầu đặt vé.
-- Xem bảng giá và gửi đánh giá phim từ tài khoản khách hàng đang hoạt động.
+- Browse films currently showing and coming soon.
+- View posters, synopses, runtimes, age ratings, genres, languages, countries,
+  cast members, and directors where data is available.
+- Browse showtimes by date and film, then select a screening to start booking.
+- View ticket prices and submit film reviews with an active customer account.
 
-### 2. Tài khoản và xác thực
+### 2. Accounts and authentication
 
-- Đăng ký bằng email, kiểm tra dữ liệu nhập và email đã tồn tại.
-- Xác minh email và gửi lại email xác minh có thời gian chờ.
-- Đăng nhập bằng email/mật khẩu; kiểm tra trạng thái tài khoản và xác minh email.
-- Đăng nhập Google khi OAuth được cấu hình: kiểm tra email đã xác minh,
-  liên kết tài khoản hoặc tạo khách hàng mới.
-- Quên mật khẩu và đặt lại bằng token có thời hạn; token được lưu dưới dạng hash.
-- Cập nhật hồ sơ cá nhân và xem thông tin các booking của mình.
+- Register with an email address. The application validates input and checks whether the email is already in use.
+- Verify an email address and request another verification email after a cooldown.
+- Sign in with email and password. The application checks account status and email verification.
+- Sign in with Google when OAuth is configured. The application checks that the
+  Google email is verified, then links an existing account or creates a customer account.
+- Request a password reset with an expiring token stored as a hash.
+- Update a profile and view personal booking history.
 
-Web sử dụng session/cookie. API đăng nhập trả JWT Bearer ký bằng HS256, thời hạn
-mặc định 15 phút; phía xác thực kiểm tra chữ ký, thời hạn, issuer, audience và role.
-Mật khẩu được hash bằng BCrypt.
+Web authentication uses sessions and cookies. The API issues HS256-signed
+Bearer JWTs with a default lifetime of 15 minutes and validates the signature,
+expiration, issuer, audience, and role. Passwords are hashed with BCrypt.
 
-### 3. Luồng đặt vé
+### 3. Booking flow
 
 ```text
-Chọn phim / lịch chiếu
+Choose a film or browse showtimes
         ↓
-Chọn suất chiếu và định dạng
+Select a showtime and screening format
         ↓
-Chọn ghế → giữ chỗ trên server
+Select seats → place a hold on the server
         ↓
-Chọn bắp nước / combo (tùy chọn)
+Select concessions or combos (optional)
         ↓
-Kiểm tra đơn hàng → tạo yêu cầu thanh toán
+Review the order → create a payment request
         ↓
-QR chuyển khoản → webhook xác nhận
+Pay by QR bank transfer → receive webhook confirmation
         ↓
-Booking được xác nhận → tạo vé → trang thanh toán thành công
+Confirm the booking → issue tickets → show the payment success page
 ```
 
-Các quy tắc chính:
+Booking rules
 
-- Thời hạn giữ chỗ là **10 phút**, do server cấp. Đồng hồ trình duyệt hiển thị
-  thời gian còn lại từ hạn đó, không tự gia hạn khi tải lại trang.
-- Mỗi phiên chọn tối đa **5 ghế**; sơ đồ phân biệt ghế thường, VIP và ghế đôi.
-- Kiểm tra ghế đã bán hoặc bị phiên khác giữ trước khi chấp nhận lựa chọn.
-- Combo được giữ theo tồn kho khả dụng, tối đa 10 đơn vị cho mỗi loại trong phiên.
-- **Tổng thanh toán = tổng tiền vé + tổng tiền combo**, không cộng thuế hoặc phí tiện ích.
-- Yêu cầu thanh toán đang còn hiệu lực được tái sử dụng để hạn chế tạo trùng.
-- Hủy hoặc hết hạn phiên sẽ giải phóng tài nguyên giữ chỗ theo xử lý của server.
-- Trước khi hoàn tất, backend kiểm tra lại thời hạn, trạng thái giữ chỗ, giá,
-  ghế đã bán và tồn kho combo.
-- Trang thành công hiển thị mã đơn, phim, lịch chiếu, ghế, mã vé và số tiền.
+- The server sets a **10-minute hold**. The browser shows the remaining time
+  from that deadline. Reloading the page does not extend the hold.
+- A booking session allows up to **5 seats**. The map distinguishes standard,
+  VIP, and couple seats.
+- The server checks whether seats are sold or held by another session before accepting a selection.
+- Concession holds are limited by available inventory, with a maximum of 10 units
+  per combo type in a session.
+- **Total payment = ticket total + concession total**, with no additional tax or convenience fee.
+- The application reuses an active payment request to reduce duplicates.
+- The server releases held resources when a session is canceled or expires.
+- Before finalizing the booking, the backend rechecks the deadline, hold status,
+  prices, sold seats, and concession inventory.
+- The success page shows the booking reference, film, showtime, seats, ticket codes, and amount paid.
 
-### 4. Thanh toán SePay
+### 4. SePay payments
 
-1. Backend tạo `PaymentIntent` chứa mã tham chiếu `COSMOS…`, số tiền và thời hạn.
-2. Trang thanh toán tạo QR theo ngân hàng, số tài khoản, số tiền và nội dung chuyển khoản.
-3. SePay gửi giao dịch đến `POST /webhooks/sepay`.
-4. Backend xử lý tiền vào, tìm yêu cầu thanh toán và đối chiếu số tiền.
-5. Kiểm tra transaction ID để hạn chế xử lý lặp cùng một giao dịch.
-6. Khi hợp lệ, tạo booking, vé, bản ghi thanh toán và cập nhật tồn kho trong transaction.
-7. Trang thanh toán truy vấn trạng thái để chuyển sang kết quả tương ứng.
+1. The backend creates a `PaymentIntent` with a `COSMOS…` reference, an amount, and an expiration time.
+2. The payment page generates a QR code with the bank, account number, amount, and transfer reference.
+3. SePay sends the transaction to `POST /webhooks/sepay`.
+4. The backend processes the incoming transfer, finds the payment request, and checks the amount.
+5. The backend checks the transaction ID to avoid processing the same transfer more than once.
+6. For a valid payment, the backend creates the booking, tickets, and payment record
+   and updates inventory in one transaction.
+7. The payment page polls the status and displays the corresponding result.
 
-Webhook hỗ trợ header `Authorization: Apikey <key>`. Khóa webhook và thông tin
-ngân hàng cần được cấu hình riêng trên VPS. Chức năng hoàn tất thanh toán giả lập
-chỉ phục vụ môi trường phát triển, không thay thế webhook trên production.
+The webhook supports the `Authorization: Apikey <key>` header. Configure the
+webhook key and bank details separately on the VPS. Simulated payment completion
+is available for development. Production payments use the webhook.
 
-## Nghiệp vụ nhân viên
+## Staff features
 
-### Danh mục phim
+### Film catalog
 
-- Thêm và sửa thông tin phim, poster, trailer, thể loại, định dạng và thông tin liên quan.
-- Kiểm tra trùng tên phim, có chuẩn hóa khoảng trắng và chữ hoa/thường.
-- Kiểm tra dữ liệu liên quan trước khi xóa phim để bảo toàn các tham chiếu nghiệp vụ.
-- Hạn chế thay đổi thời lượng phim đã có lịch chiếu để tránh làm sai lịch đang vận hành.
+- Add and edit film details, posters, trailers, genres, formats, and related information.
+- Detect duplicate titles after normalizing whitespace and case.
+- Check related records before deleting a film to preserve existing references.
+- Restrict runtime changes for already scheduled films to preserve existing showtimes.
 
-### Lịch chiếu
+### Showtime scheduling
 
-- Giao diện timeline theo ngày và phòng chiếu; danh sách phim có tìm kiếm và cuộn.
-- Tạo, chỉnh sửa và xóa các suất chiếu trong bản lịch, sau đó lưu về server.
-- Cho phép bắt đầu ở bất kỳ giờ/phút nào trong ngày; thời gian kết thúc được tính
-  theo thời lượng phim và có thể sang ngày tiếp theo.
-- Kiểm tra chồng lấn trong cùng phòng, bao gồm các suất thuộc ngày liền kề.
-- Kiểm tra vé đã bán và các tham chiếu đặt chỗ/thanh toán trước khi sửa hoặc xóa lịch.
-- Trả kết quả lưu và số lượng suất được tạo, cập nhật hoặc xóa.
+- Browse a timeline by date and auditorium, with a searchable, scrollable film list.
+- Create, edit, and delete showtimes in the schedule, then save the changes to the server.
+- Start a screening at any minute of the day. The end time is calculated from
+  the film's runtime and may fall on the next day.
+- Detect overlaps in the same auditorium, including screenings on adjacent dates.
+- Check for sold tickets and booking or payment references before changing or deleting showtimes.
+- Report the save result and how many showtimes were created, updated, or deleted.
 
-### Phòng chiếu và bắp nước
+### Auditoriums and concessions
 
-- Xem phòng chiếu, sơ đồ và cơ cấu loại ghế.
-- Xem trạng thái ghế theo phòng, ngày và suất chiếu.
-- Thêm/sửa combo, giá bán và số lượng tồn kho.
-- Lượng combo khách đang giữ được tính khi xác định số lượng còn có thể đặt.
+- View auditoriums, seat maps, and seat types.
+- View seat status by auditorium, date, and showtime.
+- Add and edit combos, prices, and inventory quantities.
+- Account for active customer holds when calculating available concession inventory.
 
-## Nghiệp vụ quản trị viên
+## Administrator features
 
-- Theo dõi tổng doanh thu, số vé và booking được xác nhận theo dữ liệu thanh toán.
-- Lọc thống kê theo tháng và phim; xem dữ liệu doanh thu/vé theo thời gian và phim.
-- Doanh thu được tổng hợp từ các thanh toán thành công của booking đã xác nhận.
-- Xem danh sách nhân viên có phân trang; tạo và cập nhật tài khoản nhân viên.
-- Cập nhật hồ sơ quản trị và mật khẩu theo điều kiện xác thực mật khẩu hiện tại.
+- Track total revenue, ticket sales, and confirmed bookings from payment records.
+- Filter metrics by month and film and review revenue and ticket counts over time and by film.
+- Calculate revenue from successful payments for confirmed bookings.
+- Browse a paginated staff list and create or update staff accounts.
+- Update the administrator profile and password after verifying the current password as required.
 
-## Gợi ý phim theo tâm trạng
+## Mood-based film recommendations
 
-Widget **COSMOS AI SUPPORT** nhận bốn tiêu chí: tâm trạng, người đi cùng, nhịp phim
-và độ tuổi. Bộ dự đoán sử dụng dữ liệu mẫu trong Java và so sánh đặc trưng để chọn
-thể loại; sau đó lọc phim có thể loại tương ứng và chấm điểm theo các tiêu chí,
-nội dung phim cùng dữ liệu suất chiếu, trả tối đa 5 kết quả.
+The **COSMOS AI SUPPORT** widget takes four inputs: mood, who is watching,
+preferred pacing, and age. The predictor compares these inputs with sample data
+in Java to select a genre. It then filters films in that genre and ranks them
+using the selected criteria, film information, and showtime data. It returns up
+to five recommendations.
 
-Đây là bộ gợi ý dựa trên dữ liệu mẫu và quy tắc chấm điểm, **không tích hợp LLM
-hoặc API ChatGPT**. Nếu thể loại dự đoán chưa được gán phim trong database,
-hệ thống trả thông báo chưa có phim phù hợp. Hiện chưa có cơ chế tự chọn thể loại
-thay thế; dữ liệu `Movies`, `Genres` và `MovieGenres` cần nhất quán giữa các môi trường.
+The recommender uses sample data and scoring rules, with no LLM or ChatGPT API
+integration. If the predicted genre has no films in the database, the widget
+reports that there are no matches. It currently has no alternative-genre fallback,
+so the `Movies`, `Genres`, and `MovieGenres` data should be consistent across environments.
 
-## Công nghệ và kiến trúc
+## Technology and architecture
 
-| Thành phần | Công nghệ / cách triển khai |
+| Component | Technology or implementation |
 | --- | --- |
 | Backend | Java 21, Spring Boot 4.1.2, Spring MVC |
-| Dữ liệu | Spring Data JPA, Hibernate, Microsoft SQL Server |
-| Xác thực | Spring Security, BCrypt, JWT HS256, Google OAuth2/OIDC |
+| Data | Spring Data JPA, Hibernate, Microsoft SQL Server |
+| Authentication | Spring Security, BCrypt, JWT HS256, Google OAuth2/OIDC |
 | Frontend | Thymeleaf, HTML, CSS, JavaScript, Bootstrap |
-| Email | Spring Mail: xác minh email và khôi phục mật khẩu |
-| Thanh toán | QR chuyển khoản và webhook SePay |
-| Build & test | Maven Wrapper, JUnit, Mockito, MockMvc; H2 cho test |
-| Triển khai | Docker, Docker Compose, Docker Hub, Ubuntu VPS, GitHub Actions |
+| Email | Spring Mail for email verification and password recovery |
+| Payments | QR bank transfers and SePay webhooks |
+| Build and testing | Maven Wrapper, JUnit, Mockito, MockMvc, and H2 for tests |
+| Deployment | Docker, Docker Compose, Docker Hub, Ubuntu VPS, GitHub Actions |
 
-Ứng dụng tổ chức theo tầng **Controller → Service → Repository → SQL Server**.
-DTO và ViewModel phục vụ dữ liệu đầu vào/đầu ra; Entity ánh xạ dữ liệu lưu trữ.
-Frontend có thư mục riêng nhưng được Maven đóng gói vào cùng JAR để Spring Boot
-render trang Thymeleaf và phục vụ tài nguyên tĩnh.
+The application follows a layered architecture: **Controller → Service →
+Repository → SQL Server**. DTOs and view models carry input and output data.
+Entities map persisted data. The frontend lives in a separate directory, and
+Maven packages it into the same JAR so Spring Boot can render Thymeleaf templates
+and serve static assets.
 
-### Cấu trúc repository
+### Repository structure
 
 ```text
 CINEMA-java/
-├── .github/workflows/     # Build, test, Docker và deploy
+├── .github/workflows/     # Build, test, Docker, and deployment
 ├── backend/
 │   ├── src/main/java/     # Controller, Service, Repository, Entity, DTO, Config
-│   ├── src/main/resources/ # Cấu hình theo môi trường
-│   └── src/test/          # Kiểm thử backend
+│   ├── src/main/resources/ # Environment-specific configuration
+│   └── src/test/          # Backend tests
 ├── frontend/
-│   ├── templates/        # Trang Thymeleaf theo nhóm nghiệp vụ
-│   └── static/           # CSS, JavaScript, hình ảnh và thư viện
-├── database/             # SQL schema và script bổ sung
-├── scripts/              # Deploy SSH, health check, rollback và kiểm tra script
-├── docs/                 # Tài liệu kỹ thuật
+│   ├── templates/        # Thymeleaf pages grouped by feature
+│   └── static/           # CSS, JavaScript, images, and libraries
+├── database/             # SQL schema and supporting scripts
+├── scripts/              # SSH deployment, health checks, rollback, and script validation
+├── docs/                 # Technical documentation
 ├── Dockerfile
 ├── compose.prod.yml
 ├── DEPLOYMENT.md
 ├── .env.example
-└── pom.xml               # Maven parent, module backend
+└── pom.xml               # Maven parent POM and backend module
 ```
 
-### Các nhóm dữ liệu chính
+### Main data groups
 
-| Nhóm | Bảng tiêu biểu |
+| Group | Representative tables |
 | --- | --- |
-| Người dùng | `Users` |
-| Phim và nội dung | `Movies`, `Genres`, `MovieGenres`, `Persons`, `MovieCasts`, `MovieDirectors`, `Reviews` |
-| Rạp và lịch chiếu | `Rooms`, `Seats`, `Showtimes`, `SeatTypePricing` |
-| Giữ chỗ | `BookingHolds`, `BookingSeatHolds`, `BookingComboHolds` |
-| Đặt vé và combo | `Bookings`, `Tickets`, `Combos`, `BookingCombos` |
-| Thanh toán | `PaymentIntents`, `Payments`, `PaymentMethods` |
+| Users | `Users` |
+| Films and content | `Movies`, `Genres`, `MovieGenres`, `Persons`, `MovieCasts`, `MovieDirectors`, `Reviews` |
+| Cinemas and showtimes | `Rooms`, `Seats`, `Showtimes`, `SeatTypePricing` |
+| Holds | `BookingHolds`, `BookingSeatHolds`, `BookingComboHolds` |
+| Bookings and concessions | `Bookings`, `Tickets`, `Combos`, `BookingCombos` |
+| Payments | `PaymentIntents`, `Payments`, `PaymentMethods` |
 
-## Một số endpoint tiêu biểu
+## Selected endpoints
 
-| Phương thức | Endpoint | Mục đích |
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/home`, `/movies`, `/movies/details?id=…` | Khám phá phim |
-| POST | `/api/account/register` | Đăng ký tài khoản |
-| POST | `/api/account/login` | Đăng nhập API, nhận JWT |
-| GET | `/api/account/me` | Thông tin từ JWT; yêu cầu Bearer token hợp lệ |
-| POST | `/google-auth/login` | Bắt đầu đăng nhập Google từ web |
-| GET | `/login/oauth2/code/google` | Nhận kết quả OAuth từ Google |
-| GET | `/booking` | Lịch chiếu và bắt đầu đặt vé |
-| POST | `/booking/hold-seat` | Chọn/bỏ ghế trong phiên giữ chỗ |
-| POST | `/booking/update-combo-hold` | Thay đổi số lượng combo |
-| POST | `/booking/start-payment` | Tạo hoặc lấy yêu cầu thanh toán đang hiệu lực |
-| GET | `/booking/payment-status` | Tra cứu trạng thái thanh toán theo quyền sở hữu |
-| POST | `/webhooks/sepay` | Nhận thông báo giao dịch ngân hàng |
-| POST | `/api/chatbot/recommend` | Gợi ý phim theo bốn tiêu chí |
-| POST | `/staff/save-schedule` | Lưu lịch chiếu; yêu cầu Staff/Admin |
-| GET | `/admin/analytics` | Thống kê kinh doanh; yêu cầu Admin |
+| GET | `/home`, `/movies`, `/movies/details?id=…` | Browse and discover films |
+| POST | `/api/account/register` | Register an account |
+| POST | `/api/account/login` | Sign in through the API and receive a JWT |
+| GET | `/api/account/me` | Read account information using a valid Bearer token |
+| POST | `/google-auth/login` | Start Google sign-in from the web |
+| GET | `/login/oauth2/code/google` | Receive the OAuth callback from Google |
+| GET | `/booking` | Browse showtimes and start a booking |
+| POST | `/booking/hold-seat` | Select or deselect a seat within a hold session |
+| POST | `/booking/update-combo-hold` | Change the held combo quantity |
+| POST | `/booking/start-payment` | Create or retrieve an active payment request |
+| GET | `/booking/payment-status` | Check payment status with an ownership check |
+| POST | `/webhooks/sepay` | Receive bank transaction notifications |
+| POST | `/api/chatbot/recommend` | Recommend films using four inputs |
+| POST | `/staff/save-schedule` | Save showtimes with Staff or Admin access |
+| GET | `/admin/analytics` | View business metrics with Admin access |
 
-Các thao tác web POST được bảo vệ CSRF theo cấu hình Spring Security. API JWT
-và webhook dùng chuỗi xác thực riêng; endpoint công khai không đồng nghĩa với
-quyền truy cập khu vực Staff/Admin.
+Spring Security provides CSRF protection for web POST requests. The JWT API
+and the webhook use separate security filter chains. The Staff and Admin areas
+enforce role-based access.
 
-## Chạy local
+## Run locally
 
-Yêu cầu: JDK 21, SQL Server có database `MovieTicketDB`, dữ liệu/schema phù hợp
-với các Entity và cổng TCP SQL Server đã cấu hình. Maven Wrapper có sẵn trong repo.
+You need JDK 21, a SQL Server database named `MovieTicketDB` with a schema and
+data compatible with the entities, and a configured SQL Server TCP port.
+The Maven Wrapper is included in the repository.
 
-Trên Windows, cấu hình mặc định kết nối SQL Server local qua Windows Authentication.
-Maven tải DLL xác thực tương ứng và đặt vào `backend/target/native`.
+On Windows, the default configuration connects to local SQL Server through
+Windows Authentication. Maven downloads the corresponding authentication DLL
+to `backend/target/native`.
 
-Từ thư mục gốc, chạy:
+Run from the repository root.
 
 ```powershell
 .\mvnw.cmd -pl backend spring-boot:run
 ```
 
-Mở [http://localhost:8080/home](http://localhost:8080/home).
-Để dùng API phát hành JWT, cấp `JWT_KEY` đủ ít nhất 32 byte qua biến môi trường.
-Schema không được Hibernate tự tạo hoặc chỉnh sửa ở cấu hình chạy mặc định;
-xem script SQL trong `database/` trước khi chuẩn bị database mới.
+Open [http://localhost:8080/home](http://localhost:8080/home).
+To issue JWTs through the API, set the `JWT_KEY` environment variable to a value
+of at least 32 bytes. The default configuration expects an existing schema.
+Review the SQL scripts in `database/` before setting up a new database.
 
-Profile `dev` chỉ dành cho phát triển: có seeder tài khoản thử và cơ chế đăng nhập
-đặc biệt cho các tài khoản được cho phép. **Không bật profile này trên production.**
-Google đăng nhập cần profile `google` và credential riêng; xem
-[hướng dẫn Google Login](docs/google-login.md).
+The `dev` profile seeds test accounts and allows a special sign-in flow for
+allowlisted accounts. **Use this profile only in development.** Google sign-in
+requires the `google` profile and separate credentials.
+See the [Google sign-in guide](docs/google-login.md).
 
-## Kiểm thử và CI/CD
+## Testing and CI/CD
 
-Các test hiện có bao phủ nhiều nhóm nghiệp vụ: tài khoản, JWT/Google, phân quyền
-controller, giữ ghế, thanh toán, lịch chiếu, quản trị và gợi ý phim. H2 chỉ được dùng
-trong test; kiểm tra trên H2 không thay thế kiểm tra tích hợp với SQL Server thật.
+The test suite covers accounts, JWT and Google sign-in, controller authorization,
+seat holds, payments, showtimes, administration, and film recommendations. Tests
+use H2. Integration behavior should also be checked against SQL Server.
 
-Chạy test:
+Run the test suite.
 
 ```powershell
 .\mvnw.cmd -pl backend -am test
 ```
 
-Pipeline trên `main` thực hiện build/test, build image gắn commit SHA, đẩy Docker
-Hub và deploy VPS khi đủ cấu hình. Bước deploy dùng SSH có xác minh host key, thử
-lại kết nối ban đầu và truyền file qua kết nối dùng chung. Script kiểm tra health
-của ứng dụng/database; khi bản mới không healthy, khôi phục bản trước nếu có.
-Pipeline không tự thay đổi schema database.
+The `main` pipeline builds and tests the application, builds an image tagged
+with the commit SHA, pushes it to Docker Hub, and deploys it to the VPS when
+configured. Deployment verifies the SSH host key, retries the initial
+connection, and transfers files over a shared connection. The script checks
+application and database health and restores the previous release when available
+if the new release fails its checks. Database schema changes are managed separately.
 
-Xem [DEPLOYMENT.md](DEPLOYMENT.md) để cấu hình VPS, secrets, biến môi trường và rollback.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for VPS setup, secrets, environment variables, and rollback.
 
-## Phạm vi hiện tại và hướng phát triển
+## Current scope and future work
 
-- Hoàn thiện dữ liệu phim/thể loại giữa local và production; thêm phương án gợi ý
-  thay thế khi thể loại dự đoán không có phim.
-- Tối ưu truy vấn thống kê và gợi ý bằng phân trang, tổng hợp tại database,
-  kiểm soát số lượng truy vấn và đo độ trễ với dữ liệu lớn.
-- Củng cố webhook: bắt buộc khóa trên production, đối chiếu tài khoản nhận tiền
-  và bổ sung xử lý đối soát các giao dịch đến sau khi hết hạn.
-- Mở rộng kiểm thử đồng thời trên SQL Server, đo tải và bổ sung quan sát hệ thống.
+- Align film and genre data across local and production environments, and add
+  fallback recommendations when the predicted genre has no films.
+- Optimize reporting and recommendation queries with pagination and database-side
+  aggregation, track query counts, and measure latency with large datasets.
+- Strengthen webhook handling by requiring the key in production, verifying the
+  receiving account, and adding reconciliation for transfers received after expiration.
+- Expand concurrency tests on SQL Server, run load tests, and improve observability.
 
-Đây là các hướng cải tiến, không phải cam kết chức năng đã hoàn thành.
-Các cấu hình tích hợp và secret được quản lý qua môi trường triển khai; không
-đưa giá trị `.env`, khóa JWT, Google Client Secret hoặc webhook key vào README.
+The items above describe planned improvements. Manage integration settings and
+secrets through the deployment environment. Keep `.env` values, JWT keys,
+Google Client Secrets, and webhook keys out of this README.
 
-## Tài liệu liên quan
+## Related documentation
 
-- [Hướng dẫn cấu hình và chạy dự án](docs/README.md)
-- [Triển khai Docker/VPS và rollback](DEPLOYMENT.md)
-- [Cấu hình đăng nhập Google](docs/google-login.md)
-- [Tài liệu CI](docs/CI.md)
-- [SQL của hệ thống](database/database.sql)
+- [Project setup and run guide](docs/README.md)
+- [Docker deployment to a VPS and rollback](DEPLOYMENT.md)
+- [Google sign-in configuration](docs/google-login.md)
+- [CI documentation](docs/CI.md)
+- [Database SQL](database/database.sql)
