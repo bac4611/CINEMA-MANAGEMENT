@@ -413,6 +413,7 @@ body {
 .movie-hero__poster img {
     display: block;
     width: 100%;
+    height: auto;
     aspect-ratio: 2 / 3;
     object-fit: cover;
     border-radius: 6px;
@@ -1383,37 +1384,6 @@ body {
         width: min(100% - 32px, var(--movie-max));
     }
 
-    .movie-hero {
-        width: 100%;
-    }
-
-    .movie-hero__viewport {
-        min-height: 660px;
-    }
-
-    .movie-hero__slide {
-        grid-template-columns: 1fr;
-        gap: 30px;
-        min-height: 660px;
-        padding: 72px 66px 92px;
-    }
-
-    .movie-hero__content h1 {
-        font-size: 58px;
-    }
-
-    .movie-hero__poster {
-        display: block;
-        justify-self: start;
-        width: 220px;
-    }
-
-    .movie-hero__dots {
-        right: auto;
-        left: 66px;
-        bottom: 34px;
-    }
-
     .movie-filter {
         grid-template-columns: 1fr;
         padding-top: 72px;
@@ -1466,54 +1436,6 @@ body {
     .movie-shell,
     .cosmos-movie-footer {
         width: calc(100% - 24px);
-    }
-
-    .movie-hero {
-        margin-top: 18px;
-    }
-
-    .movie-hero__viewport,
-    .movie-hero__slide {
-        min-height: 640px;
-    }
-
-    .movie-hero__slide {
-        padding: 48px 24px 94px;
-    }
-
-    .movie-hero__content h1 {
-        font-size: 44px;
-    }
-
-    .movie-hero__tagline {
-        font-size: 16px;
-    }
-
-    .movie-hero__arrow {
-        width: 42px;
-        height: 42px;
-    }
-
-    .movie-hero__arrow--prev {
-        left: 12px;
-    }
-
-    .movie-hero__arrow--next {
-        right: 12px;
-    }
-
-    .movie-hero__poster {
-        width: 154px;
-        padding: 6px;
-    }
-
-    .movie-hero__dots {
-        left: 24px;
-        bottom: 28px;
-    }
-
-    .movie-hero__meta span {
-        max-width: 100%;
     }
 
     .movie-filter h2,
@@ -1653,5 +1575,108 @@ body {
     .movie-catalog .movie-card__body { gap: 8px; padding: 10px; }
     .movie-catalog .movie-card__title { min-height: 2.7em; font-size: 1rem; }
     .movie-catalog .movie-card__button { min-height: 44px; padding-inline: 4px; text-align: center; }
-    .movie-hero__backdrop { filter: brightness(0.48); }
+}
+
+@media (max-width: 980px) {
+    .movie-hero__viewport {
+        min-height: 0;
+    }
+
+    .movie-hero__slide {
+        grid-template-columns: clamp(120px, 34vw, 180px) minmax(0, 1fr);
+        gap: clamp(12px, 4vw, 28px);
+        min-height: clamp(380px, 105vw, 460px);
+        padding: 24px 16px 70px;
+        transition: none;
+    }
+
+    .movie-hero__backdrop {
+        filter: brightness(0.48);
+    }
+
+    .movie-hero__content h1 {
+        font-size: clamp(20px, 5.8vw, 36px);
+        line-height: 1.1;
+    }
+
+    .movie-hero__tagline {
+        display: -webkit-box;
+        margin: 8px 0 0;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-size: 13px;
+        line-height: 1.4;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .movie-hero__meta {
+        gap: 4px;
+        margin: 10px 0;
+    }
+
+    .movie-hero__meta span {
+        min-height: 22px;
+        max-width: 100%;
+        padding: 2px 6px;
+        font-size: 11px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .movie-hero__actions {
+        gap: 6px;
+    }
+
+    .movie-hero .movie-btn {
+        padding: 0 10px;
+    }
+
+    .movie-hero__poster {
+        grid-area: 1 / 1;
+        width: 100%;
+        padding: 0;
+        box-shadow: none;
+        transform: none;
+        transition: none;
+    }
+
+    .movie-hero__poster:hover {
+        transform: none;
+    }
+
+    .movie-hero__arrow {
+        top: auto;
+        bottom: 10px;
+        width: 44px;
+        height: 44px;
+        transform: none;
+    }
+
+    .movie-hero__dots {
+        inset: auto 50% 10px auto;
+        gap: 0;
+        transform: translateX(50%);
+    }
+
+    .movie-hero__dot,
+    .movie-hero__dot.is-active {
+        display: grid;
+        place-items: center;
+        width: clamp(32px, 10vw, 44px);
+        height: 44px;
+        background: transparent;
+    }
+
+    .movie-hero__dot::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: rgba(212, 163, 115, 0.45);
+    }
+
+    .movie-hero__dot.is-active::before {
+        background: var(--movie-accent);
+    }
 }
