@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.filter.ForwardedHeaderFilter;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "security.jwt.key=12345678901234567890123456789012",
         "security.jwt.issuer=cosmos-cinema",
-        "security.jwt.audience=cosmos-cinema-api"
+        "security.jwt.audience=cosmos-cinema-api",
+        "cinema.public-base-url=https://cinema.example"
 })
 class AccountControllerTests {
     @Autowired private WebApplicationContext context;
@@ -171,7 +173,7 @@ class AccountControllerTests {
     void forgotPasswordBuildsCanonicalEmailLinkAndRedirectsToConfirmation() throws Exception {
         doAnswer(invocation -> {
             BiFunction<Integer, String, String> link = invocation.getArgument(1);
-            assertEquals("http://localhost/account/reset-password?userId=42&token=email-token",
+            assertEquals("https://cinema.example/account/reset-password?userId=42&token=email-token",
                     link.apply(42, "email-token"));
             return null;
         }).when(accounts).forgotPassword(eq("a@example.com"), any());
@@ -201,6 +203,51 @@ class AccountControllerTests {
                 """))
                 .andExpect(status().isCreated());
         verify(accounts, times(2)).register(any(), any());
+    }
+
+    @Test
+    void emailedLinksIgnoreSpoofedHostHeaders() throws Exception {
+        // Production enables ForwardedHeaderFilter (server.forward-headers-strategy=framework).
+        var proxied = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(new ForwardedHeaderFilter()).apply(springSecurity()).build();
+        var links = new java.util.ArrayList<String>();
+        doAnswer(invocation -> {
+            BiFunction<Integer, String, String> link = invocation.getArgument(1);
+            links.add(link.apply(42, "email-token"));
+            return null;
+        }).when(accounts).forgotPassword(any(), any());
+        when(accounts.register(any(), any())).thenAnswer(invocation -> {
+            BiFunction<Integer, String, String> link = invocation.getArgument(1);
+            links.add(link.apply(42, "email-token"));
+            return new AccountService.RegistrationResult(AccountService.RegistrationStatus.CREATED, "a@example.com");
+        });
+        when(accounts.resendVerificationEmail(any(), any())).thenAnswer(invocation -> {
+            BiFunction<Integer, String, String> link = invocation.getArgument(1);
+            links.add(link.apply(42, "email-token"));
+            return new AccountService.VerificationResult(AccountService.VerificationStatus.SENT, "a@example.com");
+        });
+        var spoofed = new org.springframework.http.HttpHeaders();
+        spoofed.add("Host", "evil.example");
+        spoofed.add("X-Forwarded-Host", "evil.example");
+        spoofed.add("X-Forwarded-Proto", "http");
+        spoofed.add("X-Forwarded-Prefix", "/evil");
+
+        proxied.perform(post("/account/forgot-password").headers(spoofed).with(csrf())
+                .param("email", "a@example.com")).andExpect(status().isFound());
+        proxied.perform(post("/account/resend-verification-email").headers(spoofed).with(csrf())
+                .param("email", "a@example.com")).andExpect(status().isFound());
+        proxied.perform(post("/account/register").headers(spoofed).with(csrf()).param("email", "a@example.com")
+                .param("fullName", "Nguyen Van A").param("phoneNumber", "0901234567")
+                .param("dateOfBirth", "2000-01-01").param("password", "Password1!")
+                .param("confirmPassword", "Password1!")).andExpect(status().isFound());
+        proxied.perform(post("/api/account/register").headers(spoofed).contentType("application/json").content("""
+                {"email":"a@example.com","fullName":"Nguyen Van A","phoneNumber":"0901234567",
+                 "dateOfBirth":"2000-01-01","password":"Password1!","confirmPassword":"Password1!"}
+                """)).andExpect(status().isCreated());
+
+        String confirm = "https://cinema.example/account/confirm-email?userId=42&token=email-token";
+        assertEquals(List.of("https://cinema.example/account/reset-password?userId=42&token=email-token",
+                confirm, confirm, confirm), links);
     }
 
     private String token(String role, String audience, int expiresInSeconds) {

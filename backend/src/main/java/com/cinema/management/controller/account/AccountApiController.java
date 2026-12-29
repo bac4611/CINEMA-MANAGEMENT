@@ -6,41 +6,36 @@ import com.cinema.management.model.dto.response.AccountLoginResponse;
 import com.cinema.management.model.dto.response.AccountRegistrationResponse;
 import com.cinema.management.service.account.AccountService;
 import com.cinema.management.service.authentication.AccountTurnstile;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 public class AccountApiController {
     private final AccountService accounts;
     private final AccountTurnstile turnstile;
+    private final String publicUrl;
 
-    public AccountApiController(AccountService accounts, AccountTurnstile turnstile) {
+    public AccountApiController(AccountService accounts, AccountTurnstile turnstile,
+                                @Value("${cinema.public-base-url:http://localhost:8080}") String publicUrl) {
         this.accounts = accounts;
         this.turnstile = turnstile;
+        this.publicUrl = publicUrl;
     }
 
     @PostMapping("/api/account/register")
     public ResponseEntity<AccountRegistrationResponse> register(
             @Valid @RequestBody RegisterRequest request,
-            @RequestHeader(name = "X-Turnstile-Token", required = false) String turnstileToken,
-            HttpServletRequest servletRequest) {
+            @RequestHeader(name = "X-Turnstile-Token", required = false) String turnstileToken) {
         if (!turnstile.verify(turnstileToken)) {
             return ResponseEntity.badRequest().body(new AccountRegistrationResponse(
                     "VERIFICATION_REQUIRED", null, AccountTurnstile.ERROR_MESSAGE));
         }
-        String baseUrl = ServletUriComponentsBuilder.fromContextPath(servletRequest)
-                .build().toUriString();
-        var result = accounts.register(request.toViewModel(), (userId, token) ->
-                org.springframework.web.util.UriComponentsBuilder.fromUriString(baseUrl)
-                        .path("/account/confirm-email")
-                        .queryParam("userId", userId)
-                        .queryParam("token", token)
-                        .build().encode().toUriString());
+        var result = accounts.register(request.toViewModel(),
+                AccountController.emailLink(publicUrl, "confirm-email"));
 
         return switch (result.status()) {
             case CREATED -> ResponseEntity.status(201).body(new AccountRegistrationResponse(

@@ -16,6 +16,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.mail.MailException;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.function.BiFunction;
 
@@ -41,14 +42,17 @@ public class AccountController {
     private final Validator validator;
     private final AccountTurnstile turnstile;
     private final EmailChangeService emailChange;
+    private final String publicUrl;
 
     public AccountController(AccountService accounts, UserSignInService signIn, Validator validator,
-                             AccountTurnstile turnstile, EmailChangeService emailChange) {
+                             AccountTurnstile turnstile, EmailChangeService emailChange,
+                             @Value("${cinema.public-base-url:http://localhost:8080}") String publicUrl) {
         this.accounts = accounts;
         this.signIn = signIn;
         this.validator = validator;
         this.turnstile = turnstile;
         this.emailChange = emailChange;
+        this.publicUrl = publicUrl;
     }
 
     @ModelAttribute("turnstileSiteKey")
@@ -142,7 +146,7 @@ public class AccountController {
             model.addAttribute("alertError", AccountTurnstile.ERROR_MESSAGE);
             return "account/register";
         }
-        var result = accounts.register(form, linkBuilder(request, "confirm-email"));
+        var result = accounts.register(form, emailLink(publicUrl, "confirm-email"));
         if (accounts.isDevelopment() && result.status() == AccountService.RegistrationStatus.CREATED) {
             flash.addFlashAttribute("alertSuccess",
                     "Đăng ký thành công. Tài khoản dev đã được xác minh tự động, bạn có thể đăng nhập ngay.");
@@ -186,7 +190,7 @@ public class AccountController {
             errors.reject("turnstile.failed", AccountTurnstile.ERROR_MESSAGE);
             return "account/forgot-password";
         }
-        accounts.forgotPassword(form.getEmail(), linkBuilder(request, "reset-password"));
+        accounts.forgotPassword(form.getEmail(), emailLink(publicUrl, "reset-password"));
         return "redirect:/account/forgot-password-confirmation";
     }
 
@@ -246,7 +250,7 @@ public class AccountController {
             flash.addFlashAttribute("alertError", AccountTurnstile.ERROR_MESSAGE);
             return verificationSent(email, flash);
         }
-        var result = accounts.resendVerificationEmail(email, linkBuilder(request, "confirm-email"));
+        var result = accounts.resendVerificationEmail(email, emailLink(publicUrl, "confirm-email"));
         String message = switch (result.status()) {
             case MISSING_EMAIL -> "Vui lòng nhập email để gửi lại xác minh.";
             case USER_NOT_FOUND -> "Nếu email tồn tại, hệ thống sẽ gửi lại email xác minh.";
@@ -379,10 +383,11 @@ public class AccountController {
         return "redirect:/account/email-verification-sent";
     }
 
-    private BiFunction<Integer, String, String> linkBuilder(HttpServletRequest request, String action) {
-        String base = ServletUriComponentsBuilder.fromContextPath(request).build().toUriString();
-        return (userId, token) -> org.springframework.web.util.UriComponentsBuilder.fromUriString(base)
-                .path("/account/" + action).queryParam("userId", userId).queryParam("token", token)
+    // Emailed links carry secret tokens, so their origin must come from configuration, never from
+    // the request: Host and X-Forwarded-Host are client-controlled.
+    static BiFunction<Integer, String, String> emailLink(String publicUrl, String action) {
+        return (userId, token) -> UriComponentsBuilder.fromUriString(publicUrl)
+                .pathSegment("account", action).queryParam("userId", userId).queryParam("token", token)
                 .build().encode().toUriString();
     }
 }
