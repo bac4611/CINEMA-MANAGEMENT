@@ -16,6 +16,7 @@ if [[ " $* " == *' ps -a -q cinema '* ]]; then echo mock-container; fi
 if [[ "${1:-}" == logs ]]; then
   printf 'Caused by: java.lang.IllegalStateException: private-test-value\n'
 fi
+if [[ " $* " == *' monitoring/compose.yml '* && -n "${MOCK_MONITORING_FAIL:-}" ]]; then exit 1; fi
 if [[ " $* " == *' pull '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_PULL_FAIL_TAG:-unset}" ]]; then exit 1; fi
 if [[ " $* " == *' up '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_FAIL_TAG:-unset}" ]]; then exit 1; fi
 if [[ " $* " == *' exec '* && "${CINEMA_IMAGE_TAG:-}" == "${MOCK_HTTP_FAIL_TAG:-unset}" ]]; then exit 1; fi
@@ -105,6 +106,20 @@ deploy "$(cat .previous-tag)" .previous-compose.yml
 [[ $(cat .deployed-tag) == "$first" && $(cat .previous-tag) == "$second" ]]
 [[ $(cat compose.prod.yml) == first-compose-snapshot ]]
 [[ $(cat .previous-compose.yml) == second-compose-snapshot ]]
+# Monitoring is opt-in, and its failure must not fail a healthy release.
+mkdir -p release/monitoring
+cp candidate.yml release/compose.prod.yml
+echo services > release/monitoring/compose.yml
+deploy "$second" release/compose.prod.yml
+[[ ! -e monitoring ]]
+printf 'GRAFANA_ADMIN_PASSWORD=test-only\n' >> .env
+deploy "$second" release/compose.prod.yml
+cmp release/monitoring/compose.yml monitoring/compose.yml
+grep -q ' -f monitoring/compose.yml up -d$' "$MOCK_LOG"
+export MOCK_MONITORING_FAIL=1
+deploy "$first" release/compose.prod.yml 2>&1 | grep -q 'the website is unaffected'
+[[ $(cat .deployed-tag) == "$first" ]]
+unset MOCK_MONITORING_FAIL
 if grep -Eq 'down|prune|volume rm' "$MOCK_LOG"; then
   echo 'Unexpected destructive Docker operation.' >&2; exit 1
 fi

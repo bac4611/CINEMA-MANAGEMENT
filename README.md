@@ -275,6 +275,20 @@ allowlisted accounts. **Use this profile only in development.** Google sign-in
 requires the `google` profile and separate credentials.
 See the [Google sign-in guide](docs/google-login.md).
 
+### Monitoring
+
+With the application running on port 8080, start Prometheus and Grafana in Docker:
+
+```powershell
+docker compose -f compose.dev.yml up -d --wait
+$env:GRAFANA_ADMIN_PASSWORD = 'choose-a-local-password'
+docker compose -f monitoring/compose.yml -f monitoring/compose.dev.yml up -d
+```
+
+Open [Grafana](http://localhost:3000) and sign in as `admin`. Metrics come from
+`http://localhost:8081/actuator/prometheus`, which is not available on port 8080.
+For the VPS, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Testing and CI/CD
 
 The test suite covers accounts, JWT and Google sign-in, controller authorization,

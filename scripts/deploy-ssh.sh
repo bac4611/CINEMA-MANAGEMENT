@@ -55,7 +55,7 @@ release="/opt/cinema/releases/$RELEASE_ID"
 echo 'Uploading files and deploying through the established SSH connection...'
 # No SCP/SFTP subsystem required. Do not retry this command: deployment may have
 # started before a disconnect. The remote script retains its health/rollback checks.
-if ! tar -cf - compose.prod.yml scripts/deploy.sh | ssh "${ssh_opts[@]}" -T "$remote" \
+if ! tar -cf - compose.prod.yml scripts/deploy.sh monitoring | ssh "${ssh_opts[@]}" -T "$remote" \
   "bash -c 'set -Eeuo pipefail
     test -s /opt/cinema/.env || { echo \"Missing /opt/cinema/.env\" >&2; exit 1; }
     docker compose version

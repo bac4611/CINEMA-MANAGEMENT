@@ -46,6 +46,7 @@ run
 [[ $(cat "$test_root/attempts") == 3 && $(wc -l < "$test_root/deployments") == 1 ]]
 grep -qx compose.prod.yml "$test_root/uploaded-files"
 grep -qx scripts/deploy.sh "$test_root/uploaded-files"
+grep -qx monitoring/compose.yml "$test_root/uploaded-files"
 reset_state
 
 # A permanent connection failure must fail CI without deploying.

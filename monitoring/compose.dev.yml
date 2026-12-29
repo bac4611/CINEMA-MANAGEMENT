@@ -1,0 +1,12 @@
+# Local override: scrape the application running on this computer instead of a container.
+services:
+  prometheus:
+    extra_hosts:
+      - "cinema:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+
+networks:
+  # Created by compose.dev.yml in the repository root.
+  cinema:
+    name: cinema-dev_default

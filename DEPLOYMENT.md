@@ -216,7 +216,7 @@ The script pulls the requested tag, starts the Compose dependencies and cinema,
 and retries HTTP readiness inside the container for up to about 180 seconds.
 Readiness must pass before the release is recorded. The private `/actuator/health` includes
 database connectivity; SMTP health is disabled because it is optional. The
-management port 8081 listens only on container loopback. No management port is
+management port 8081 is reachable only inside the Compose network. No management port is
 published. See [Spring Boot health documentation](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html).
 
 The first managed deployment has no rollback baseline. Afterwards, the script
@@ -227,6 +227,25 @@ failing GitHub Actions. Keep previous image tags available in Docker Hub. The
 script does not roll back database changes or `.env`; make those changes backward
 compatible. It does not remove volumes, run cleanup/prune, or apply migrations.
 One application container is recreated, so a brief interruption is expected.
+
+## Monitoring with Prometheus and Grafana
+
+Monitoring is off until `/opt/cinema/.env` contains `GRAFANA_ADMIN_PASSWORD`. The next
+deployment then copies `monitoring/` to `/opt/cinema` and starts both containers in a
+separate Compose project. If they fail to start, the deployment only prints a warning.
+They may use up to 768 MB of RAM and keep 15 days or 1 GB of metrics, whichever is less.
+
+Grafana listens on the VPS loopback only. Open an SSH tunnel, then visit
+<http://localhost:3000> and sign in as `admin`:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 <user>@<vps-host>
+```
+
+The password is applied when the Grafana volume is first created. To change it later, run
+`docker compose --env-file .env -f monitoring/compose.yml exec grafana grafana cli admin reset-admin-password '<new>'`
+in `/opt/cinema`. To stop monitoring, remove the variable and run
+`GRAFANA_ADMIN_PASSWORD=unused docker compose -f monitoring/compose.yml down` there.
 
 ## Automatic deployment
 

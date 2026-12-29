@@ -6,6 +6,7 @@ cd "${CINEMA_DEPLOY_DIR:-/opt/cinema}"
 
 tag=${1:?Usage: bash scripts/deploy.sh COMMIT_SHA [COMPOSE_FILE]}
 candidate=${2:-compose.prod.yml}
+monitoring_source="$(dirname -- "$candidate")/monitoring"
 [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full lowercase Git commit SHA.' >&2; exit 1; }
 [[ -s .env && -f "$candidate" ]] || { echo 'Configure .env and the Compose file first.' >&2; exit 1; }
 
@@ -106,3 +107,19 @@ cp "$candidate" compose.prod.yml
 printf '%s\n' "$tag" > .deployed-tag
 compose "$tag" "$candidate" ps
 echo "Deployment healthy: bacdepzaiz7/cinema:$tag"
+
+# Optional and separate from the release: a monitoring problem must not fail or roll back the site.
+start_monitoring() {
+  if [[ -d "$monitoring_source" && ! "$monitoring_source" -ef monitoring ]]; then
+    mkdir -p monitoring && cp -R -- "$monitoring_source/." monitoring/ || return 1
+  fi
+  [[ -f monitoring/compose.yml ]] || return 0
+  # The containers run as other users and need to read these files, which hold no secrets.
+  chmod -R go+rX monitoring || return 1
+  docker compose --env-file "$PWD/.env" -f monitoring/compose.yml up -d || return 1
+  # Prometheus reads its configuration only at startup.
+  docker compose --env-file "$PWD/.env" -f monitoring/compose.yml restart prometheus
+}
+if grep -q '^GRAFANA_ADMIN_PASSWORD=.' .env; then
+  start_monitoring || echo 'Warning: monitoring did not start; the website is unaffected.' >&2
+fi
