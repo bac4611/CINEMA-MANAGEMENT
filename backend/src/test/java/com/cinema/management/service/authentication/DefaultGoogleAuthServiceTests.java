@@ -10,6 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
@@ -64,6 +65,49 @@ class DefaultGoogleAuthServiceTests {
         assertEquals(GoogleAuthService.Status.SUCCESS, result.status());
         assertEquals("Admin", result.user().getRole());
         assertEquals("google-1", result.user().getExternalProviderKey());
+    }
+
+    @Test
+    void linkingUnconfirmedAccountDropsCredentialsSetBeforeEmailWasProven() {
+        User user = existingAccount(false);
+
+        var result = service.authenticate(profile(true));
+
+        assertEquals(GoogleAuthService.Status.SUCCESS, result.status());
+        assertTrue(user.isEmailConfirmed());
+        assertEquals("google-1", user.getExternalProviderKey());
+        assertNull(user.getPasswordHash());
+        assertNull(user.getEmailVerificationTokenHash());
+        assertNull(user.getEmailVerificationTokenExpiresAt());
+        assertNull(user.getPasswordResetTokenHash());
+        assertNull(user.getPasswordResetTokenExpiresAt());
+    }
+
+    @Test
+    void linkingConfirmedAccountKeepsItsPassword() {
+        User user = existingAccount(true);
+
+        var result = service.authenticate(profile(true));
+
+        assertEquals(GoogleAuthService.Status.SUCCESS, result.status());
+        assertEquals("google-1", user.getExternalProviderKey());
+        assertEquals("existing-hash", user.getPasswordHash());
+    }
+
+    private User existingAccount(boolean emailConfirmed) {
+        User user = new User(); user.setUserId(5); user.setEmail("person@example.com");
+        user.setFullName("Person"); user.setRole("KhachHang"); user.setStatus(true);
+        user.setEmailConfirmed(emailConfirmed);
+        user.setPasswordHash("existing-hash");
+        user.setEmailVerificationTokenHash("verification-hash");
+        user.setEmailVerificationTokenExpiresAt(Instant.now().plusSeconds(3600));
+        user.setPasswordResetTokenHash("reset-hash");
+        user.setPasswordResetTokenExpiresAt(Instant.now().plusSeconds(1800));
+        when(users.findByExternalProviderIgnoreCaseAndExternalProviderKey("Google", "google-1"))
+                .thenReturn(Optional.empty());
+        when(users.findByNormalizedEmail("person@example.com")).thenReturn(Optional.of(user));
+        when(users.saveAndFlush(user)).thenReturn(user);
+        return user;
     }
 
     @Test

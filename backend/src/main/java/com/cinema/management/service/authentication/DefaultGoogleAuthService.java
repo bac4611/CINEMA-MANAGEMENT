@@ -85,6 +85,15 @@ public class DefaultGoogleAuthService implements GoogleAuthService {
             if (!user.isStatus()) {
                 return result(Status.INACTIVE, null, "Tài khoản của bạn đã bị khóa.");
             }
+            if (!user.isEmailConfirmed()) {
+                // Whoever registered this address never proved they own it. Google just did, so
+                // drop credentials set earlier or that person could still sign in with them.
+                user.setPasswordHash(null);
+                user.setEmailVerificationTokenHash(null);
+                user.setEmailVerificationTokenExpiresAt(null);
+                user.setPasswordResetTokenHash(null);
+                user.setPasswordResetTokenExpiresAt(null);
+            }
             user.setExternalProvider(PROVIDER);
             user.setExternalProviderKey(providerKey);
         } else if (!user.isStatus()) {
