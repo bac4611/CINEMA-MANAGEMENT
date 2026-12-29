@@ -2,9 +2,11 @@ package com.cinema.management.service.authentication;
 
 import com.cinema.management.model.entity.account.User;
 import com.cinema.management.service.email.EmailSender;
+import com.cinema.management.service.email.EmailTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -22,16 +24,19 @@ public class DefaultPasswordResetService implements PasswordResetService {
     private final EmailSender emailSender;
     private final SecureRandom secureRandom;
     private final Clock clock;
+    private final String publicUrl;
 
     @Autowired
-    public DefaultPasswordResetService(EmailSender emailSender) {
-        this(emailSender, new SecureRandom(), Clock.systemUTC());
+    public DefaultPasswordResetService(EmailSender emailSender,
+                                       @Value("${cinema.public-base-url:http://localhost:8080}") String publicUrl) {
+        this(emailSender, new SecureRandom(), Clock.systemUTC(), publicUrl);
     }
 
-    DefaultPasswordResetService(EmailSender emailSender, SecureRandom secureRandom, Clock clock) {
+    DefaultPasswordResetService(EmailSender emailSender, SecureRandom secureRandom, Clock clock, String publicUrl) {
         this.emailSender = emailSender;
         this.secureRandom = secureRandom;
         this.clock = clock;
+        this.publicUrl = publicUrl;
     }
 
     @Override
@@ -79,15 +84,10 @@ public class DefaultPasswordResetService implements PasswordResetService {
 
     @Override
     public CompletableFuture<Void> sendPasswordResetEmail(User user, String resetLink) {
-        String fullName = HtmlUtils.htmlEscape(user.getFullName());
-        String safeLink = HtmlUtils.htmlEscape(resetLink);
-        String body = """
-                <p>Xin chào %s,</p>
-                <p>Chúng tôi đã nhận được yêu cầu đặt lại tài khoản COSMOS của bạn.</p>
-                <p><a href="%s">Đặt lại mật khẩu tại đây</a></p>
-                <p>Liên kết này có hiệu lực trong 30 phút và chỉ dùng được 1 lần.</p>
-                <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
-                """.formatted(fullName, safeLink);
+        String body = EmailTemplate.action("Đặt lại mật khẩu", user.getFullName(),
+                "Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản COSMOS của bạn.",
+                "Đặt lại mật khẩu", resetLink, "Liên kết có hiệu lực trong 30 phút và chỉ dùng được 1 lần.",
+                "Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.");
 
         return emailSender.sendHtmlEmail(
                 user.getEmail(), "Đặt lại mật khẩu COSMOS Cinema", body);
@@ -95,16 +95,14 @@ public class DefaultPasswordResetService implements PasswordResetService {
 
     @Override
     public CompletableFuture<Void> sendGoogleOnlyPasswordHelpEmail(User user) {
-        String fullName = HtmlUtils.htmlEscape(user.getFullName());
-        String providerName = "google".equalsIgnoreCase(user.getExternalProvider())
-                ? "Google" : "tài khoản liên kết bên ngoài";
-        String body = """
-                <p>Xin chào %s,</p>
-                <p>Tài khoản COSMOS Cinema của bạn đang đăng nhập bằng %s.</p>
-                <p>Vui lòng dùng nút Đăng nhập với Google trên trang đăng nhập COSMOS Cinema.
-                Nếu cần khôi phục mật khẩu Google, hãy thực hiện trong tài khoản Google của bạn.</p>
-                <p>Nếu bạn không yêu cầu hỗ trợ đăng nhập, vui lòng bỏ qua email này.</p>
-                """.formatted(fullName, providerName);
+        String loginLink = UriComponentsBuilder.fromUriString(publicUrl)
+                .pathSegment("account", "login").build().toUriString();
+        String body = EmailTemplate.notice("Đăng nhập bằng Google", user.getFullName(),
+                "Tài khoản COSMOS Cinema của bạn đang đăng nhập bằng Google. "
+                        + "Vui lòng dùng nút Đăng nhập với Google trên trang đăng nhập.",
+                "Đến trang đăng nhập", loginLink,
+                "Nếu cần khôi phục mật khẩu Google, hãy thực hiện trong tài khoản Google của bạn.",
+                "Nếu bạn không yêu cầu hỗ trợ đăng nhập, vui lòng bỏ qua email này.");
 
         return emailSender.sendHtmlEmail(
                 user.getEmail(), "Hướng dẫn đăng nhập COSMOS Cinema", body);

@@ -22,7 +22,8 @@ class DefaultPasswordResetServiceTests {
         DefaultPasswordResetService service = new DefaultPasswordResetService(
                 UNUSED_EMAIL_SENDER,
                 new SecureRandom(),
-                Clock.fixed(now, ZoneOffset.UTC));
+                Clock.fixed(now, ZoneOffset.UTC),
+                "https://cinema.example");
         User user = new User();
 
         String token = service.generateAndApplyToken(user);

@@ -31,7 +31,7 @@ class DefaultAccountServiceTests {
     private final MockEnvironment environment = new MockEnvironment();
     private final EmailSender sender = mock(EmailSender.class);
     private final EmailVerificationService verification = new EmailVerificationService(sender);
-    private final DefaultPasswordResetService passwordReset = new DefaultPasswordResetService(sender);
+    private final DefaultPasswordResetService passwordReset = new DefaultPasswordResetService(sender, "https://cinema.example");
     private DefaultAccountService service;
 
     @BeforeEach

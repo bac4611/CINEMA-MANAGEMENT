@@ -4,12 +4,12 @@ import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.security.AccountRateLimiter;
 import com.cinema.management.security.AccountRateLimiter.Scope;
 import com.cinema.management.service.email.EmailSender;
+import com.cinema.management.service.email.EmailTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
@@ -76,9 +76,10 @@ public class EmailChangeService {
         // The old address binds the request to the current account state. Only the token hash is stored.
         redis.opsForValue().set(prefix + userId, proof(token, user.getEmail()) + newEmail, TTL);
         sender.sendHtmlEmail(newEmail, "Xác nhận đổi email COSMOS Cinema",
-                "<p>Đăng nhập đúng tài khoản COSMOS rồi mở liên kết này trong vòng 30 phút.</p>"
-                + "<p><a href=\"" + HtmlUtils.htmlEscape(link) + "\">Xác nhận email mới</a></p>"
-                + "<p>Nếu bạn không yêu cầu đổi email, hãy bỏ qua thư này.</p>").join();
+                EmailTemplate.action("Xác nhận email mới", user.getFullName(),
+                        "Hãy đăng nhập đúng tài khoản COSMOS của bạn, sau đó bấm nút bên dưới để xác nhận địa chỉ email mới.",
+                        "Xác nhận email mới", link, "Liên kết có hiệu lực trong 30 phút.",
+                        "Nếu bạn không yêu cầu đổi email, hãy bỏ qua thư này.")).join();
         return true;
     }
 

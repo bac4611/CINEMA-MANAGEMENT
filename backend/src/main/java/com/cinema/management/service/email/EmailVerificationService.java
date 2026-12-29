@@ -2,7 +2,6 @@ package com.cinema.management.service.email;
 
 import com.cinema.management.model.entity.account.User;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -62,13 +61,10 @@ public class EmailVerificationService {
     }
 
     public CompletableFuture<Void> sendVerificationEmail(User user, String link) {
-        String body = """
-                <p>Xin chào %s,</p>
-                <p>Cảm ơn bạn đã đăng ký COSMOS Cinema.</p>
-                <p><a href="%s">Xác minh email</a></p>
-                <p>Liên kết có hiệu lực trong 24 giờ.</p>
-                <p>Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email.</p>
-                """.formatted(HtmlUtils.htmlEscape(user.getFullName()), HtmlUtils.htmlEscape(link));
+        String body = EmailTemplate.action("Xác minh email", user.getFullName(),
+                "Cảm ơn bạn đã đăng ký COSMOS Cinema. Hãy xác minh email để kích hoạt tài khoản và bắt đầu đặt vé.",
+                "Xác minh email", link, "Liên kết có hiệu lực trong 24 giờ.",
+                "Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email.");
         return emailSender.sendHtmlEmail(user.getEmail(), "Xác minh email COSMOS Cinema", body);
     }
 
