@@ -19,7 +19,8 @@ import java.util.List;
 public class AccountRateLimiter {
     public enum Scope {
         LOGIN_IP(60), REGISTER_IP(60), RECOVERY_IP(60),
-        LOGIN_ACCOUNT(60), EMAIL_RECIPIENT(600), EMAIL_TOTAL(60), CATALOG_IP(60), EMAIL_CHANGE_ACCOUNT(600);
+        LOGIN_ACCOUNT(60), EMAIL_RECIPIENT(600), EMAIL_TOTAL(60), CATALOG_IP(60), EMAIL_CHANGE_ACCOUNT(600),
+        MOVIE_DETAIL_IP(60), MOVIE_DETAIL_TOTAL(1);
 
         final int seconds;
 
@@ -57,19 +58,26 @@ public class AccountRateLimiter {
                               @Value("${cinema.account-rate-limit.email-recipient:4}") int emailRecipient,
                               @Value("${cinema.account-rate-limit.email-total:60}") int emailTotal,
                               @Value("${cinema.catalog-rate-limit.enabled:false}") boolean catalogEnabled,
-                              @Value("${cinema.catalog-rate-limit.requests-per-minute:120}") int catalogIp) {
+                              @Value("${cinema.catalog-rate-limit.requests-per-minute:120}") int catalogIp,
+                              @Value("${cinema.catalog-rate-limit.detail-ip-per-minute:30}") int detailIp,
+                              @Value("${cinema.catalog-rate-limit.detail-total-per-second:20}") int detailTotal) {
         this.redis = redis;
         this.enabled = enabled;
         this.catalogEnabled = catalogEnabled;
         this.prefix = prefix + "account-rate-limit:";
-        this.limits = new int[]{loginIp, registerIp, recoveryIp, loginAccount, emailRecipient, emailTotal, catalogIp, 4};
+        this.limits = new int[]{loginIp, registerIp, recoveryIp, loginAccount, emailRecipient, emailTotal, catalogIp, 4,
+                detailIp, detailTotal};
         for (int limit : limits) {
             if (limit < 1) throw new IllegalArgumentException("Account rate limits must be positive");
         }
     }
 
     public void require(Scope scope, String identity) {
-        if (!(scope == Scope.CATALOG_IP ? catalogEnabled : enabled)) return;
+        boolean active = switch (scope) {
+            case CATALOG_IP, MOVIE_DETAIL_IP, MOVIE_DETAIL_TOTAL -> catalogEnabled;
+            default -> enabled;
+        };
+        if (!active) return;
         String key = prefix + scope.name() + ":" + digest(identity);
         Long retry;
         try {

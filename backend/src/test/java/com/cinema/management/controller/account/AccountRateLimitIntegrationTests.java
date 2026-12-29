@@ -69,6 +69,29 @@ class AccountRateLimitIntegrationTests {
     }
 
     @Test
+    void movieDetailRoutesShareAGlobalBudgetAcrossClientAddresses() throws Exception {
+        when(redis.execute(any(RedisScript.class), anyList(), eq("30"), eq("60"))).thenReturn(0L);
+        when(redis.execute(any(RedisScript.class), anyList(), eq("20"), eq("1"))).thenReturn(1L);
+        var mvc = webAppContextSetup(context).apply(springSecurity()).build();
+
+        mvc.perform(get("/movies/details").param("id", "1")
+                .with(request -> { request.setRemoteAddr("192.0.2.1"); return request; }))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "1"));
+        mvc.perform(head("/movies/details/2")
+                .with(request -> { request.setRemoteAddr("192.0.2.2"); return request; }))
+                .andExpect(status().isTooManyRequests());
+
+        var ipKeys = org.mockito.ArgumentCaptor.<java.util.List<String>>captor();
+        verify(redis, times(2)).execute(any(RedisScript.class), ipKeys.capture(), eq("30"), eq("60"));
+        assertEquals(2, ipKeys.getAllValues().stream().distinct().count());
+
+        var totalKeys = org.mockito.ArgumentCaptor.<java.util.List<String>>captor();
+        verify(redis, times(2)).execute(any(RedisScript.class), totalKeys.capture(), eq("20"), eq("1"));
+        assertEquals(1, totalKeys.getAllValues().stream().distinct().count());
+    }
+
+    @Test
     void redisFailureRejectsProtectedRequests() throws Exception {
         when(redis.execute(any(RedisScript.class), anyList(), eq("8"), eq("60")))
                 .thenThrow(new RedisConnectionFailureException("unavailable"));
@@ -95,7 +118,7 @@ class AccountRateLimitIntegrationTests {
         try {
             var template = new StringRedisTemplate(factory);
             var limiter = new AccountRateLimiter(template, true, "test:" + UUID.randomUUID() + ":",
-                    2, 2, 2, 2, 2, 2, true, 2);
+                    2, 2, 2, 2, 2, 2, true, 2, 2, 2);
             limiter.require(Scope.EMAIL_RECIPIENT, "person@example.com");
             limiter.require(Scope.EMAIL_RECIPIENT, "person@example.com");
 
