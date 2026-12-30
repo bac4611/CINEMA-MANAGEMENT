@@ -16,19 +16,20 @@ import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.booking.*;
 import com.cinema.management.repository.booking.projection.ConcessionData;
 import com.cinema.management.repository.booking.projection.HeldSeatData;
+import com.cinema.management.repository.booking.projection.HoldSeatCount;
+import com.cinema.management.repository.booking.projection.SeatCheckData;
 import com.cinema.management.repository.movie.MovieCastRepository;
 import com.cinema.management.repository.movie.MovieDirectorRepository;
 import com.cinema.management.repository.movie.MovieRepository;
-import com.cinema.management.repository.movie.MovieGenreRepository;
 import com.cinema.management.repository.payment.*;
 import com.cinema.management.repository.theater.*;
 import com.cinema.management.repository.theater.projection.BookingScheduleData;
-import com.cinema.management.repository.theater.projection.IdCount;
+import com.cinema.management.repository.theater.projection.MovieShowtimeData;
 import com.cinema.management.repository.theater.projection.SeatLayoutData;
 import com.cinema.management.repository.theater.projection.ShowtimeSelectionData;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
-import org.hibernate.Hibernate;
+import jakarta.persistence.EntityManager;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -42,6 +43,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 @Service
@@ -55,13 +57,10 @@ public class DefaultBookingService implements BookingService {
 
     private final UserRepository users;
     private final MovieRepository movies;
-    private final MovieGenreRepository movieGenres;
     private final MovieCastRepository movieCasts;
     private final MovieDirectorRepository movieDirectors;
     private final ShowtimeRepository showtimes;
-    private final RoomRepository rooms;
     private final SeatRepository seats;
-    private final SeatTypePricingRepository pricing;
     private final BookingHoldRepository holds;
     private final BookingSeatHoldRepository seatHolds;
     private final BookingComboHoldRepository comboHolds;
@@ -76,11 +75,11 @@ public class DefaultBookingService implements BookingService {
     private final Environment environment;
     private final SeatLayoutCache seatLayouts;
     private final ShowtimeCache scheduleCache;
+    private final EntityManager entities;
 
-    public DefaultBookingService(UserRepository users, MovieRepository movies, MovieGenreRepository movieGenres,
+    public DefaultBookingService(UserRepository users, MovieRepository movies,
                                  MovieCastRepository movieCasts, MovieDirectorRepository movieDirectors,
-                                 ShowtimeRepository showtimes, RoomRepository rooms,
-                                 SeatRepository seats, SeatTypePricingRepository pricing,
+                                 ShowtimeRepository showtimes, SeatRepository seats,
                                  BookingHoldRepository holds, BookingSeatHoldRepository seatHolds,
                                  BookingComboHoldRepository comboHolds, ComboRepository combos,
                                  TicketRepository tickets, BookingRepository bookings,
@@ -88,16 +87,14 @@ public class DefaultBookingService implements BookingService {
                                  PaymentIntentRepository paymentIntents,
                                  PaymentMethodRepository paymentMethods, PaymentRepository payments,
                                  ObjectMapper json, Environment environment,
-                                 SeatLayoutCache seatLayouts, ShowtimeCache scheduleCache) {
+                                 SeatLayoutCache seatLayouts, ShowtimeCache scheduleCache,
+                                 EntityManager entities) {
         this.users = users;
         this.movies = movies;
-        this.movieGenres = movieGenres;
         this.movieCasts = movieCasts;
         this.movieDirectors = movieDirectors;
         this.showtimes = showtimes;
-        this.rooms = rooms;
         this.seats = seats;
-        this.pricing = pricing;
         this.holds = holds;
         this.seatHolds = seatHolds;
         this.comboHolds = comboHolds;
@@ -112,6 +109,7 @@ public class DefaultBookingService implements BookingService {
         this.environment = environment;
         this.seatLayouts = seatLayouts;
         this.scheduleCache = scheduleCache;
+        this.entities = entities;
     }
 
     @Override
@@ -146,12 +144,10 @@ public class DefaultBookingService implements BookingService {
         List<Integer> movieIds = available.stream().map(BookingScheduleData::movieId).distinct().toList();
         List<Integer> roomIds = available.stream().map(BookingScheduleData::roomId).distinct().toList();
         List<Integer> showtimeIds = available.stream().map(BookingScheduleData::showtimeId).toList();
-        Map<Integer, String> genres = new HashMap<>();
-        movieGenres.findNamesByMovieIds(movieIds).forEach(genre ->
-                genres.merge(genre.movieId(), genre.name(), (left, right) -> left + ", " + right));
-        Map<Integer, Long> roomTotals = countsById(seats.countSeatsByRoomIds(roomIds));
-        Map<Integer, Long> sold = countsById(tickets.countSoldSeatsByShowtimeIds(showtimeIds));
-        Map<Integer, Long> held = countsById(seatHolds.countActiveSeatsByShowtimeIds(showtimeIds));
+        var details = scheduleCache.getBookingDetails(movieIds, roomIds);
+        // Availability is never cached: customers must see seats taken a moment ago.
+        Map<Integer, Long> taken = new HashMap<>();
+        seatHolds.countTakenSeatsByShowtimeIds(showtimeIds).forEach(row -> taken.merge(row.id(), row.count(), Long::sum));
 
         Map<Integer, List<BookingScheduleData>> byMovie = new LinkedHashMap<>();
         available.forEach(showtime -> byMovie.computeIfAbsent(showtime.movieId(), ignored -> new ArrayList<>())
@@ -160,13 +156,13 @@ public class DefaultBookingService implements BookingService {
         for (List<BookingScheduleData> values : byMovie.values()) {
             BookingScheduleData movie = values.getFirst();
             var scheduleItems = values.stream().map(value -> buildScheduleShowtime(value,
-                    roomTotals.getOrDefault(value.roomId(), 0L),
-                    sold.getOrDefault(value.showtimeId(), 0L), held.getOrDefault(value.showtimeId(), 0L))).toList();
+                    details.roomSeats().getOrDefault(value.roomId(), 0L),
+                    taken.getOrDefault(value.showtimeId(), 0L))).toList();
             BookingScheduleMovieViewModel item = new BookingScheduleMovieViewModel();
             item.setMovieId(movie.movieId());
             item.setTitle(movie.title());
             item.setPosterUrl(hasText(movie.posterUrl()) ? movie.posterUrl() : "/img/poster/poster1.png");
-            item.setGenres(genres.getOrDefault(movie.movieId(), ""));
+            item.setGenres(details.genres().getOrDefault(movie.movieId(), ""));
             item.setDurationMinutes(movie.duration());
             item.setAgeRating(movie.ageRating());
             item.setFormats(scheduleItems.stream().map(BookingScheduleShowtimeViewModel::getFormat)
@@ -202,9 +198,7 @@ public class DefaultBookingService implements BookingService {
         }
         BookingViewModel model = movieView(movie);
         model.setBookingExpiresAtUtc(current.getExpiresAtUtc());
-        List<ShowtimeChoiceViewModel> choices = movie.getShowtimes().stream()
-                .filter(showtime -> !showtime.getStartTime().isBefore(LocalDateTime.now()))
-                .sorted(Comparator.comparing(Showtime::getDate).thenComparing(Showtime::getStartTime))
+        List<ShowtimeChoiceViewModel> choices = showtimes.findUpcoming(movieId, LocalDateTime.now()).stream()
                 .map(this::showtimeChoice).toList();
         model.setShowtimeChoices(choices);
         model.setAvailableFormats(choices.stream().map(ShowtimeChoiceViewModel::getFormat).distinct().sorted().toList());
@@ -321,12 +315,11 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public ValidationResult validateSelectedSeats(UUID holdId) {
-        BookingHold hold = holdId == null ? null : holds.findDetailsById(holdId).orElse(null);
-        if (!isMutable(hold)) {
+        HoldSeatCount hold = holdId == null ? null : holds.findSeatCount(holdId).orElse(null);
+        if (hold == null || !"Pending".equals(hold.status()) || !hold.expiresAtUtc().isAfter(Instant.now())) {
             return invalid(Status.EXPIRED, "Phiên giữ chỗ đã hết hạn.");
         }
-        int count = hold.getSeatHolds().size();
-        return count >= 1 && count <= MAXIMUM_SEATS
+        return hold.seats() >= 1 && hold.seats() <= MAXIMUM_SEATS
                 ? new ValidationResult(Status.SUCCESS, null)
                 : invalid(Status.INVALID, "Vui lòng chọn từ 1 đến 5 ghế.");
     }
@@ -339,8 +332,10 @@ public class DefaultBookingService implements BookingService {
             return new SeatHoldResult(Status.EXPIRED, false, "Phiên giữ chỗ đã hết hạn.");
         }
         Showtime showtime = showtimes.findByIdForUpdate(hold.getShowtime().getShowtimeId()).orElse(null);
-        Seat seat = seats.findById(seatId).orElse(null);
-        if (showtime == null || seat == null || !seat.getRoom().getRoomId().equals(showtime.getRoom().getRoomId())) {
+        // The locked showtime keeps other customers from taking its seats until this transaction ends.
+        SeatCheckData seat = showtime == null ? null
+                : seats.findCheckData(seatId, showtime.getShowtimeId(), holdId).orElse(null);
+        if (seat == null || !seat.roomId().equals(showtime.getRoom().getRoomId())) {
             return new SeatHoldResult(Status.INVALID, false, "Ghế không hợp lệ.");
         }
         BookingSeatHold existing = seatHolds.findByShowtimeIdAndSeatId(showtime.getShowtimeId(), seatId).orElse(null);
@@ -348,6 +343,8 @@ public class DefaultBookingService implements BookingService {
             BookingHold blocking = holds.findByIdForUpdate(existing.getBookingHoldId()).orElse(null);
             if (blocking != null && !isActive(blocking)) {
                 releaseHold(blocking, "Expired");
+                // Its row is gone; forget the loaded copy so the same seat can be inserted again.
+                entities.detach(existing);
                 existing = null;
             }
         }
@@ -362,21 +359,21 @@ public class DefaultBookingService implements BookingService {
                     ? new SeatHoldResult(Status.SUCCESS, true, null)
                     : new SeatHoldResult(Status.CONFLICT, false, "Ghế vừa được người khác giữ.");
         }
-        if (seatHolds.findByBookingHoldId(holdId).size() >= MAXIMUM_SEATS) {
+        if (seat.seatsInHold() >= MAXIMUM_SEATS) {
             return new SeatHoldResult(Status.INVALID, false, "Chỉ được chọn tối đa 5 ghế.");
         }
-        if (tickets.existsByShowtimeShowtimeIdAndSeatSeatId(showtime.getShowtimeId(), seatId)) {
+        if (seat.ticketsSold() > 0) {
             return new SeatHoldResult(Status.CONFLICT, false, "Ghế đã được bán.");
         }
-        BigDecimal multiplier = pricing.findById(seat.getSeatType())
-                .map(SeatTypePricing::getMultiplier).orElse(BigDecimal.ONE);
+        BigDecimal multiplier = seat.multiplier() == null ? BigDecimal.ONE : seat.multiplier();
         BookingSeatHold newHold = new BookingSeatHold();
         newHold.setBookingHoldId(holdId);
         newHold.setShowtimeId(showtime.getShowtimeId());
         newHold.setSeatId(seatId);
         newHold.setUnitPrice(showtime.getBasePrice().multiply(multiplier));
         newHold.setHeldAtUtc(Instant.now());
-        seatHolds.saveAndFlush(newHold);
+        // save() would first query for a row that was just checked to be absent.
+        entities.persist(newHold);
         return new SeatHoldResult(Status.SUCCESS, true, null);
     }
 
@@ -412,9 +409,11 @@ public class DefaultBookingService implements BookingService {
                 selected.setBookingHoldId(holdId);
                 selected.setComboId(comboId);
                 selected.setUnitPrice(combo.getComboPrice());
+                selected.setQuantity(1);
+                entities.persist(selected);
+            } else {
+                selected.setQuantity(quantity + 1);
             }
-            selected.setQuantity(quantity + 1);
-            comboHolds.save(selected);
         } else if (selected != null && quantity > 0) {
             if (combo.getReservedQuantity() < 1) {
                 throw new IllegalStateException("ReservedQuantity của combo không hợp lệ.");
@@ -459,9 +458,10 @@ public class DefaultBookingService implements BookingService {
             if (Set.of("Pending", "PaymentPending").contains(hold.getStatus())) releaseHold(hold, "Expired");
             return new PaymentIntentResult(Status.EXPIRED, null, null, "Phiên giữ chỗ đã hết hạn.");
         }
+        List<HeldSeatData> selectedSeats = seatHolds.findHeldSeatData(holdId);
         if ((!isMutable(hold) && !"PaymentPending".equals(hold.getStatus()))
-                || hold.getShowtime() == null || hold.getSeatHolds().isEmpty()
-                || hold.getSeatHolds().size() > MAXIMUM_SEATS) {
+                || hold.getShowtime() == null || selectedSeats.isEmpty()
+                || selectedSeats.size() > MAXIMUM_SEATS) {
             return new PaymentIntentResult(Status.INVALID, null, null, "Phiên giữ chỗ không hợp lệ.");
         }
         PaymentIntent existing = paymentIntents.findByBookingHoldBookingHoldIdAndStatus(holdId, "Pending").orElse(null);
@@ -478,7 +478,7 @@ public class DefaultBookingService implements BookingService {
         if ("PaymentPending".equals(hold.getStatus())) {
             return new PaymentIntentResult(Status.INVALID, null, null, "Không tìm thấy phiên thanh toán đang chờ.");
         }
-        BigDecimal amount = normalizeVnd(hold.getSeatHolds().stream().map(BookingSeatHold::getUnitPrice)
+        BigDecimal amount = normalizeVnd(selectedSeats.stream().map(HeldSeatData::unitPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add).add(hold.getComboHolds().stream()
                         .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                         .reduce(BigDecimal.ZERO, BigDecimal::add)));
@@ -493,8 +493,8 @@ public class DefaultBookingService implements BookingService {
         intent.setPaymentReference(reference);
         intent.setExpectedAmount(amount);
         intent.setStatus("Pending");
-        intent.setSelectedSeatCodes(hold.getSeatHolds().stream().map(item -> item.getSeat().getSeatCode())
-                .sorted().reduce((left, right) -> left + "," + right).orElse(""));
+        intent.setSelectedSeatCodes(selectedSeats.stream().map(HeldSeatData::seatCode)
+                .sorted().collect(Collectors.joining(",")));
         intent.setSelectedCombosJson(serializeCombos(hold.getComboHolds()));
         intent.setCreatedAtUtc(Instant.now());
         intent.setExpiresAtUtc(hold.getExpiresAtUtc());
@@ -526,7 +526,8 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public PaymentCompletionResult completeDevelopmentPayment(int userId, String paymentReference) {
-        PaymentIntent intent = paymentIntents.findByPaymentReferenceAndUserUserId(paymentReference, userId).orElse(null);
+        PaymentIntent intent = paymentIntents.findByPaymentReferenceForUpdate(paymentReference)
+                .filter(value -> value.getUser().getUserId() == userId).orElse(null);
         return intent == null ? new PaymentCompletionResult(Status.NOT_FOUND, null, "Phiên thanh toán không tồn tại.")
                 : completePayment(intent, "Development", null, null, "Development payment simulation", null);
     }
@@ -604,18 +605,11 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public Optional<Booking> getCompletedBooking(int userId, int bookingId) {
-        Optional<Booking> result = bookings.findDetailsByIdAndUserId(bookingId, userId);
+        Optional<Booking> result = bookings.findWithTicketsByIdAndUserId(bookingId, userId);
+        // The same managed Booking is returned each time; these fill in its other lists.
         result.ifPresent(booking -> {
-            Hibernate.initialize(booking.getTickets());
-            booking.getTickets().forEach(ticket -> {
-                Hibernate.initialize(ticket.getShowtime());
-                Hibernate.initialize(ticket.getShowtime().getMovie());
-                Hibernate.initialize(ticket.getSeat());
-            });
-            Hibernate.initialize(booking.getBookingCombos());
-            booking.getBookingCombos().forEach(item -> Hibernate.initialize(item.getCombo()));
-            Hibernate.initialize(booking.getPayments());
-            booking.getPayments().forEach(payment -> Hibernate.initialize(payment.getPaymentMethod()));
+            bookings.findWithCombosById(bookingId);
+            bookings.findWithPaymentsById(bookingId);
         });
         return result;
     }
@@ -628,10 +622,9 @@ public class DefaultBookingService implements BookingService {
                 .map(PaymentIntent::getPaymentReference);
     }
 
-    private PaymentCompletionResult completePayment(PaymentIntent supplied, String methodName, Long transactionId,
+    /** The caller must have loaded the intent with findByPaymentReferenceForUpdate in this transaction. */
+    private PaymentCompletionResult completePayment(PaymentIntent intent, String methodName, Long transactionId,
                                                     String referenceCode, String content, String rawPayload) {
-        PaymentIntent intent = paymentIntents.findByPaymentReferenceForUpdate(supplied.getPaymentReference()).orElse(null);
-        if (intent == null) return completion(Status.NOT_FOUND, null, "Không tìm thấy phiên thanh toán.");
         if ("Success".equals(intent.getStatus()) && intent.getBooking() != null)
             return completion(Status.SUCCESS, intent.getBooking().getBookingId(), null);
         if (intent.getBookingHold() == null) return completion(Status.INVALID, null, "Phiên thanh toán chưa liên kết giữ chỗ.");
@@ -643,7 +636,6 @@ public class DefaultBookingService implements BookingService {
         }
         if (!"PaymentPending".equals(hold.getStatus()))
             return completion(Status.CONFLICT, null, "Giữ chỗ không còn ở trạng thái thanh toán.");
-        hold.setStatus("Processing");
         if (hold.getSeatHolds().isEmpty() || hold.getSeatHolds().size() > MAXIMUM_SEATS)
             return failedCompletion(hold, Status.INVALID, "Số lượng ghế không hợp lệ.");
         BigDecimal total = normalizeVnd(hold.getSeatHolds().stream().map(BookingSeatHold::getUnitPrice)
@@ -653,10 +645,9 @@ public class DefaultBookingService implements BookingService {
         if (total.compareTo(normalizeVnd(intent.getExpectedAmount())) != 0)
             return failedCompletion(hold, Status.CONFLICT, "Số tiền không khớp với dữ liệu giữ chỗ.");
         Showtime showtime = showtimes.findByIdForUpdate(hold.getShowtime().getShowtimeId()).orElseThrow();
-        for (BookingSeatHold item : hold.getSeatHolds()) {
-            if (tickets.existsByShowtimeShowtimeIdAndSeatSeatId(showtime.getShowtimeId(), item.getSeatId()))
-                return failedCompletion(hold, Status.CONFLICT, "Một hoặc nhiều ghế đã được bán.");
-        }
+        if (tickets.existsByShowtimeShowtimeIdAndSeatSeatIdIn(showtime.getShowtimeId(),
+                hold.getSeatHolds().stream().map(BookingSeatHold::getSeatId).toList()))
+            return failedCompletion(hold, Status.CONFLICT, "Một hoặc nhiều ghế đã được bán.");
         for (BookingComboHold item : hold.getComboHolds()) {
             Combo combo = combos.findByIdForUpdate(item.getComboId()).orElse(null);
             if (combo == null || combo.getQuantity() < item.getQuantity()
@@ -674,7 +665,7 @@ public class DefaultBookingService implements BookingService {
         booking.setBookingDate(LocalDateTime.now());
         booking.setTotalAmount(total);
         booking.setStatus("Confirmed");
-        bookings.saveAndFlush(booking);
+        bookings.save(booking);
         for (BookingSeatHold item : hold.getSeatHolds()) {
             Ticket ticket = new Ticket();
             ticket.setBooking(booking); ticket.setShowtime(showtime); ticket.setSeat(item.getSeat());
@@ -685,7 +676,7 @@ public class DefaultBookingService implements BookingService {
             BookingCombo value = new BookingCombo();
             value.setBookingId(booking.getBookingId()); value.setComboId(item.getComboId());
             value.setQuantity(item.getQuantity()); value.setUnitPrice(item.getUnitPrice());
-            bookingCombos.save(value);
+            entities.persist(value);
         }
         Payment payment = new Payment();
         payment.setBooking(booking); payment.setPaymentMethod(method); payment.setAmount(total);
@@ -694,9 +685,10 @@ public class DefaultBookingService implements BookingService {
         intent.setSePayReferenceCode(referenceCode); intent.setSePayContent(content);
         intent.setWebhookPayload(rawPayload); intent.setPaidAtUtc(Instant.now());
         paymentIntents.save(intent);
+        // Set before the deletes, which flush pending changes, so that the hold is updated only once.
+        hold.setStatus("Completed"); holds.save(hold);
         seatHolds.deleteByBookingHoldId(hold.getBookingHoldId());
         comboHolds.deleteByBookingHoldId(hold.getBookingHoldId());
-        hold.setStatus("Completed"); holds.save(hold);
         return completion(Status.SUCCESS, booking.getBookingId(), null);
     }
 
@@ -744,6 +736,7 @@ public class DefaultBookingService implements BookingService {
         var heldCombos = comboHolds.findHeldComboData(hold.getBookingHoldId());
         PaymentPageViewModel model = new PaymentPageViewModel();
         model.setPaymentReference(intent.getPaymentReference()); model.setMovieTitle(hold.getMovie().getTitle());
+        model.setPosterUrl(hold.getMovie().getPosterUrl());
         model.setSelectedDate(hold.getShowtime().getDate().toString());
         model.setSelectedTime(hold.getShowtime().getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
         model.setCinemaFormat(presentationFormat(hold.getShowtime()));
@@ -830,16 +823,10 @@ public class DefaultBookingService implements BookingService {
 
     private boolean isMutable(BookingHold hold) { return isActive(hold) && "Pending".equals(hold.getStatus()); }
 
-    private Map<Integer, Long> countsById(List<IdCount> rows) {
-        Map<Integer, Long> result = new HashMap<>();
-        rows.forEach(row -> result.put(row.id(), row.count()));
-        return result;
-    }
-
     private BookingScheduleShowtimeViewModel buildScheduleShowtime(BookingScheduleData showtime,
-                                                                  long totalSeats, long sold, long held) {
+                                                                  long totalSeats, long taken) {
         int total = Math.toIntExact(totalSeats);
-        int remaining = Math.toIntExact(Math.max(0L, totalSeats - sold - held));
+        int remaining = Math.toIntExact(Math.max(0L, totalSeats - taken));
         boolean low = remaining > 0 && (remaining <= 20 || remaining <= total * .15);
         BookingScheduleShowtimeViewModel item = new BookingScheduleShowtimeViewModel();
         item.setShowtimeId(showtime.showtimeId()); item.setMovieId(showtime.movieId());
@@ -872,10 +859,10 @@ public class DefaultBookingService implements BookingService {
         return model;
     }
 
-    private ShowtimeChoiceViewModel showtimeChoice(Showtime showtime) {
-        ShowtimeChoiceViewModel item = new ShowtimeChoiceViewModel(); item.setShowtimeId(showtime.getShowtimeId());
-        item.setDate(showtime.getDate().toString()); item.setTime(showtime.getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
-        item.setFormat(presentationFormat(showtime)); item.setRoomName(showtime.getRoom().getRoomName()); return item;
+    private ShowtimeChoiceViewModel showtimeChoice(MovieShowtimeData showtime) {
+        ShowtimeChoiceViewModel item = new ShowtimeChoiceViewModel(); item.setShowtimeId(showtime.showtimeId());
+        item.setDate(showtime.date().toString()); item.setTime(showtime.startTime().format(DateTimeFormatter.ofPattern("HH:mm")));
+        item.setFormat(presentationFormat(showtime.roomName())); item.setRoomName(showtime.roomName()); return item;
     }
 
     private ShowtimeSelectionResult selection(Status status, UUID holdId, SelectShowtimeRequest request,
@@ -896,7 +883,11 @@ public class DefaultBookingService implements BookingService {
     }
 
     private String presentationFormat(Showtime showtime) {
-        return showtime.getRoom().getRoomName().toUpperCase(Locale.ROOT).contains("IMAX") ? "IMAX" : "2D";
+        return presentationFormat(showtime.getRoom().getRoomName());
+    }
+
+    private String presentationFormat(String roomName) {
+        return roomName.toUpperCase(Locale.ROOT).contains("IMAX") ? "IMAX" : "2D";
     }
 
     private String serializeCombos(List<BookingComboHold> values) {

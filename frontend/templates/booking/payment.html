@@ -1,3 +1,96 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/booking :: layout(~{::title}, ~{::main}, ~{::script})}"><head><title>Thanh toán - Cosmos Cinema</title></head><body>
-<main th:with="p=${payment}"><header class="site-header"><div class="shell header-row"><a th:href="@{/home}" class="brand"><span class="brand-mark"></span><span>COSMOS</span></a><div class="booking-header-actions"><div th:replace="~{booking/_booking-timer :: timer(${p.expiresAtUtc})}"></div></div></div></header><div class="shell"><div class="step-heading"><div><p class="eyebrow">Thanh toán</p><h1>Quét mã QR</h1><p class="subtitle">Mở ứng dụng ngân hàng và quét mã để hoàn tất giao dịch.</p></div></div><div th:if="${paymentError}" class="booking-alert" th:text="${paymentError}"></div><div class="content-summary-grid"><section class="card checkout-card"><h2 th:text="${p.movieTitle}"></h2><div class="checkout-detail"><strong>Suất chiếu</strong><span th:text="|${p.selectedDate} · ${p.selectedTime} · ${p.cinemaFormat}|"></span></div><div class="checkout-detail"><strong>Ghế</strong><span th:text="${#strings.listJoin(p.selectedSeats, ', ')}"></span></div><div class="total-line"><span>Tiền vé</span><strong th:text="${#numbers.formatDecimal(p.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div><div class="total-line"><span>Bắp nước</span><strong th:text="${#numbers.formatDecimal(p.concessionSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div><div class="summary-total"><span>Tổng tiền</span><strong th:text="${#numbers.formatDecimal(p.totalAmount,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div></section><aside class="card booking-order-summary"><img th:src="${p.qrImageUrl}" alt="Mã QR thanh toán" style="width:100%;max-width:320px;margin:auto;display:block"><dl class="summary-details"><div><dt>Nội dung chuyển khoản</dt><dd class="font-mono" th:text="${p.paymentReference}"></dd></div></dl><p id="paymentState">Đang chờ ngân hàng xác nhận...</p><form th:if="${p.showDevelopmentPaymentButton}" th:action="@{/booking/complete-dev-payment}" method="post"><input type="hidden" name="paymentReference" th:value="${p.paymentReference}"><button class="primary-button full">Giả lập thanh toán thành công</button></form></aside></div></div></main>
-<script th:inline="javascript">document.addEventListener('DOMContentLoaded',()=>{const reference=/*[[${payment.paymentReference}]]*/'';const statusUrl=/*[[@{/booking/payment-status}]]*/'/booking/payment-status';const successUrl=/*[[@{/booking/payment-success}]]*/'/booking/payment-success';async function poll(){try{const response=await fetch(`${statusUrl}?paymentReference=${encodeURIComponent(reference)}`,{headers:{Accept:'application/json'}});const data=await response.json();if(data.status==='Success'&&data.bookingId){location.replace(`${successUrl}?bookingId=${data.bookingId}`);return}if(data.status==='Expired'){document.getElementById('paymentState').textContent='Phiên thanh toán đã hết hạn.';return}}catch(e){}setTimeout(poll,3000)}poll()});</script></body></html>
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/booking :: layout(~{::title}, ~{::main}, ~{::script})}">
+<head><title>Thanh toán - Cosmos Cinema</title></head>
+<body>
+<main class="pay-page" th:with="p=${payment}">
+    <header class="site-header">
+        <div class="shell header-row">
+            <a th:href="@{/home}" class="brand"><span class="brand-mark"></span><span>COSMOS</span></a>
+            <div class="booking-header-actions pay-timer" th:with="timerLabel='Giữ ghế còn'">
+                <div th:replace="~{booking/_booking-timer :: timer(${p.expiresAtUtc})}"></div>
+            </div>
+        </div>
+    </header>
+    <div class="shell">
+        <ol th:replace="~{booking/_payment-steps :: steps(5)}"></ol>
+        <div class="pay-heading">
+            <h1>Quét mã để thanh toán</h1>
+            <p>Mở ứng dụng ngân hàng, quét mã và chuyển đúng số tiền.</p>
+        </div>
+        <div th:if="${paymentError}" class="booking-alert" role="alert" th:text="${paymentError}"></div>
+        <div class="pay-grid">
+            <section class="card pay-card">
+                <div class="pay-qr">
+                    <div class="pay-qr__code"><img th:src="${p.qrImageUrl}" alt="Mã QR thanh toán"></div>
+                    <div>
+                        <dl class="pay-fields">
+                            <div class="pay-field pay-field--amount"><dt>Số tiền</dt><dd th:text="${#numbers.formatDecimal(p.totalAmount,0,'POINT',0,'COMMA')} + ' ₫'"></dd></div>
+                            <div class="pay-field pay-field--ref"><dt>Nội dung chuyển khoản</dt><dd><span id="paymentReference" th:text="${p.paymentReference}"></span><button type="button" id="copyReference" class="pay-copy" aria-live="polite">Sao chép</button></dd></div>
+                        </dl>
+                        <p class="pay-note">Giữ nguyên nội dung chuyển khoản để hệ thống nhận ra đơn của bạn.</p>
+                    </div>
+                </div>
+                <p id="paymentState" class="pay-state" role="status">Đang chờ ngân hàng xác nhận. Trang sẽ tự chuyển khi nhận được tiền.</p>
+                <form th:if="${p.showDevelopmentPaymentButton}" class="pay-dev" th:action="@{/booking/complete-dev-payment}" method="post">
+                    <input type="hidden" name="paymentReference" th:value="${p.paymentReference}">
+                    <button class="secondary-button full">Giả lập thanh toán thành công</button>
+                </form>
+            </section>
+            <aside class="card pay-card pay-summary">
+                <div class="pay-movie">
+                    <img th:src="${#strings.isEmpty(p.posterUrl) ? '/images/common/cosmos.png' : p.posterUrl}" th:alt="|Poster ${p.movieTitle}|">
+                    <div>
+                        <h2 th:text="${p.movieTitle}"></h2>
+                        <p><span th:text="|${#strings.substring(p.selectedDate,8,10)}/${#strings.substring(p.selectedDate,5,7)}/${#strings.substring(p.selectedDate,0,4)}, ${p.selectedTime}, ${p.cinemaFormat}|"></span><br><span th:text="|Ghế ${#strings.listJoin(p.selectedSeats, ', ')}|"></span></p>
+                    </div>
+                </div>
+                <div class="pay-lines">
+                    <div class="pay-line"><span>Tiền vé</span><strong th:text="${#numbers.formatDecimal(p.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                    <div class="pay-line" th:if="${p.concessionSubtotal.signum() > 0}"><span>Bắp nước</span><strong th:text="${#numbers.formatDecimal(p.concessionSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                </div>
+                <div class="pay-total"><span>Tổng tiền</span><strong th:text="${#numbers.formatDecimal(p.totalAmount,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+            </aside>
+        </div>
+    </div>
+</main>
+<script th:inline="javascript">
+document.addEventListener('DOMContentLoaded', () => {
+    const reference = /*[[${payment.paymentReference}]]*/ '';
+    const statusUrl = /*[[@{/booking/payment-status}]]*/ '/booking/payment-status';
+    const successUrl = /*[[@{/booking/payment-success}]]*/ '/booking/payment-success';
+    const state = document.getElementById('paymentState');
+    const copyButton = document.getElementById('copyReference');
+
+    copyButton.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(reference);
+            copyButton.textContent = 'Đã chép';
+        } catch (e) {
+            // Trình duyệt chặn clipboard: chọn sẵn nội dung để người dùng tự sao chép.
+            getSelection().selectAllChildren(document.getElementById('paymentReference'));
+            copyButton.textContent = 'Đã chọn';
+        }
+        setTimeout(() => { copyButton.textContent = 'Sao chép'; }, 2000);
+    });
+
+    async function poll() {
+        try {
+            const response = await fetch(`${statusUrl}?paymentReference=${encodeURIComponent(reference)}`, {headers: {Accept: 'application/json'}});
+            const data = await response.json();
+            if (data.status === 'Success' && data.bookingId) {
+                location.replace(`${successUrl}?bookingId=${data.bookingId}`);
+                return;
+            }
+            if (data.status === 'Expired') {
+                state.textContent = 'Phiên thanh toán đã hết hạn.';
+                state.classList.add('is-stopped');
+                return;
+            }
+        } catch (e) { }
+        setTimeout(poll, 3000);
+    }
+    poll();
+});
+</script>
+</body>
+</html>

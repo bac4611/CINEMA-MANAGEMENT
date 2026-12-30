@@ -147,7 +147,7 @@ class PaymentPageQueryIntegrationTests {
                 .andExpect(status().isOk()).andExpect(view().name("booking/payment"))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         for (String expected : List.of("Payment movie", "A1", "A2", "999.999", f.intent.getPaymentReference(),
-                "amount=999999", "/booking/payment-status", "/booking/payment-success", "cosmos-site-footer", "</html>")) {
+                "amount=999999", "src=\"/poster.jpg\"", "Giữ ghế còn", "Bắp nước", "id=\"copyReference\"", "/booking/payment-status", "/booking/payment-success", "cosmos-site-footer", "</html>")) {
             assertTrue(html.replace("\\/", "/").contains(expected), expected);
         }
         assertFalse(html.contains("action=\"/booking/complete-dev-payment\""));

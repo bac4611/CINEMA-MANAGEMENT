@@ -57,6 +57,7 @@ class TheaterRedisIntegrationTests {
     @Autowired ShowtimeCache schedules;
     @Autowired SeatLayoutCache layouts;
     @Autowired @Qualifier("bookingScheduleStore") Cache bookingStore;
+    @Autowired @Qualifier("bookingDetailsStore") Cache detailsStore;
     @Autowired @Qualifier("movieScheduleStore") Cache movieStore;
     @Autowired @Qualifier("seatLayoutStore") Cache layoutStore;
     @Autowired EntityManager em;
@@ -103,22 +104,22 @@ class TheaterRedisIntegrationTests {
     }
 
     @AfterEach
-    void clearStores() { bookingStore.clear(); movieStore.clear(); layoutStore.clear(); }
+    void clearStores() { bookingStore.clear(); detailsStore.clear(); movieStore.clear(); layoutStore.clear(); }
 
     @Test
     void realBookingAndDetailPagesReuseScheduleButKeepOtherQueriesFresh() throws Exception {
         Statistics stats = stats();
         assertEquals(1, booking.getSchedule(movieId, date).getMovies().size());
-        assertEquals(5, stats.getPrepareStatementCount());
+        assertEquals(4, stats.getPrepareStatementCount());
         stats.clear(); booking.getSchedule(movieId, date);
-        assertEquals(4, stats.getPrepareStatementCount(), "Genres, capacity, sold and held counts remain fresh");
+        assertEquals(1, stats.getPrepareStatementCount(), "Only sold and held seats are read again");
         home.getMovieDetails(movieId).orElseThrow();
         stats.clear(); home.getMovieDetails(movieId).orElseThrow();
         assertEquals(1, stats.getPrepareStatementCount(), "Reviews remain fresh on a warm details page");
         var mvc = webAppContextSetup(context).apply(springSecurity()).build();
         stats.clear();
         mvc.perform(get("/booking").param("movieId", "" + movieId)).andExpect(status().isOk());
-        assertEquals(4, stats.getPrepareStatementCount());
+        assertEquals(1, stats.getPrepareStatementCount());
         stats.clear();
         mvc.perform(get("/movies/details/" + movieId)).andExpect(status().isOk());
         assertEquals(1, stats.getPrepareStatementCount());

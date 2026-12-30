@@ -58,6 +58,15 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Integer> {
                                             @Param("fromDate") LocalDate fromDate,
                                             @Param("untilDate") LocalDate untilDate);
 
+    @Query("""
+            select new com.cinema.management.repository.theater.projection.MovieShowtimeData(
+                s.showtimeId, s.date, s.startTime, r.roomName)
+            from Showtime s left join s.room r
+            where s.movie.movieId = :movieId and s.startTime >= :from
+            order by s.date, s.startTime
+            """)
+    List<MovieShowtimeData> findUpcoming(@Param("movieId") Integer movieId, @Param("from") LocalDateTime from);
+
     @Query("select s from Showtime s where s.startTime < :until and s.endTime > :from")
     List<Showtime> findOverlappingWindow(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
     @Query(value = """

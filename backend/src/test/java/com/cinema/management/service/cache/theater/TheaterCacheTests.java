@@ -1,5 +1,7 @@
 package com.cinema.management.service.cache.theater;
 
+import com.cinema.management.repository.movie.MovieGenreRepository;
+import com.cinema.management.repository.movie.projection.MovieGenreName;
 import com.cinema.management.repository.theater.SeatRepository;
 import com.cinema.management.repository.theater.ShowtimeRepository;
 import com.cinema.management.repository.theater.projection.*;
@@ -21,12 +23,14 @@ import static org.mockito.Mockito.*;
 
 class TheaterCacheTests {
     private final SeatRepository seats = mock(SeatRepository.class);
+    private final MovieGenreRepository genres = mock(MovieGenreRepository.class);
     private final ShowtimeRepository showtimes = mock(ShowtimeRepository.class);
     private final Cache layouts = new ConcurrentMapCache("seat-layout");
     private final Cache bookings = new ConcurrentMapCache("booking-schedule");
     private final Cache movies = new ConcurrentMapCache("movie-schedule");
     private final SeatLayoutCache layout = new SeatLayoutCache(seats, layouts);
-    private final ShowtimeCache schedules = new ShowtimeCache(showtimes, bookings, movies);
+    private final ShowtimeCache schedules = new ShowtimeCache(showtimes, genres, seats, bookings, movies,
+            new ConcurrentMapCache("booking-details"));
     private final LocalDate date = LocalDate.of(2026, 12, 5);
 
     @AfterEach
@@ -132,7 +136,7 @@ class TheaterCacheTests {
         doThrow(new DataAccessResourceFailureException("offline")).when(broken).evict(any());
         assertTrue(new SeatLayoutCache(seats, broken).getLayout(1).isEmpty());
         new SeatLayoutCache(seats, broken).evictAfterCommit(1);
-        var fallback = new ShowtimeCache(showtimes, broken, broken);
+        var fallback = new ShowtimeCache(showtimes, genres, seats, broken, broken, broken);
         assertTrue(fallback.getMovieSchedule(1, date, date.plusDays(7)).isEmpty());
         assertTrue(fallback.getBookingSchedule(null, date, date.plusDays(13), date.atStartOfDay()).isEmpty());
         assertDoesNotThrow(fallback::evictAllAfterCommit);

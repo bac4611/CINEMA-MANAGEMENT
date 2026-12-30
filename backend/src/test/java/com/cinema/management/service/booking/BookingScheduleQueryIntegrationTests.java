@@ -47,7 +47,7 @@ class BookingScheduleQueryIntegrationTests {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 25})
-    void fiveQueriesRegardlessOfMoviesRoomsAndShowtimes(int extras) {
+    void fourQueriesRegardlessOfMoviesRoomsAndShowtimes(int extras) {
         fixture();
         for (int i = 0; i < extras; i++) {
             Movie movie = movie("Extra " + i);
@@ -58,7 +58,7 @@ class BookingScheduleQueryIntegrationTests {
         Statistics stats = reset();
         var schedule = service.getSchedule(null, null);
         assertEquals(2 + extras, schedule.getMovies().size());
-        assertEquals(5, stats.getPrepareStatementCount());
+        assertEquals(4, stats.getPrepareStatementCount());
         for (Class<?> entity : List.of(Seat.class, Ticket.class, BookingHold.class, Movie.class, Showtime.class)) {
             assertEquals(0, stats.getEntityStatistics(entity.getName()).getLoadCount(),
                     "Use scalar rows and aggregates, not " + entity.getSimpleName() + " entities");
@@ -97,16 +97,16 @@ class BookingScheduleQueryIntegrationTests {
         var zulu = schedule.getMovies().getLast().getShowtimes().getFirst();
         assertTrue(zulu.isLowAvailability()); assertEquals("Còn ít ghế", zulu.getAvailabilityLabel());
         assertEquals("2D PHỤ ĐỀ", zulu.getFormat());
-        assertEquals(5, stats.getPrepareStatementCount());
+        assertEquals(4, stats.getPrepareStatementCount());
     }
 
     @Test
-    void filteredMovieUsesFiveQueriesAndKeepsItsTitleWithoutShowtimes() {
+    void filteredMovieUsesFourQueriesAndKeepsItsTitleWithoutShowtimes() {
         Fixture f = fixture();
         Statistics stats = reset();
         var schedule = service.getSchedule(f.movie.getMovieId(), null);
         assertEquals("Alpha", schedule.getMovieFilterTitle()); assertEquals(1, schedule.getMovies().size());
-        assertEquals(5, stats.getPrepareStatementCount());
+        assertEquals(4, stats.getPrepareStatementCount());
         Movie noSchedule = movie("No schedule");
         stats = reset();
         var empty = service.getSchedule(noSchedule.getMovieId(), null);
@@ -135,7 +135,7 @@ class BookingScheduleQueryIntegrationTests {
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         for (String value : List.of("Alpha", "Zulu", "Action, Drama", "bookingScheduleForm", "name=\"_csrf\"",
                 "cosmos-site-footer", "data-showtime-button", "26 ghế trống", "</html>")) assertTrue(html.contains(value), value);
-        assertEquals(5, stats.getPrepareStatementCount());
+        assertEquals(4, stats.getPrepareStatementCount());
     }
 
     private Fixture fixture() {

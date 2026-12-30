@@ -10,17 +10,11 @@ import com.cinema.management.repository.theater.projection.IdCount;
 import java.util.*;
 
 public interface TicketRepository extends JpaRepository<Ticket, Integer> {
-    @Query("""
-            select new com.cinema.management.repository.theater.projection.IdCount(t.showtime.showtimeId, count(t))
-            from Ticket t where t.showtime.showtimeId in :showtimeIds group by t.showtime.showtimeId
-            """)
-    List<IdCount> countSoldSeatsByShowtimeIds(@Param("showtimeIds") Collection<Integer> showtimeIds);
-
     @Query("select t.seat.seatId from Ticket t where t.showtime.showtimeId = :showtimeId")
     Set<Integer> findSoldSeatIds(@Param("showtimeId") Integer showtimeId);
 
     Optional<Ticket> findByTicketCode(String ticketCode);
-    boolean existsByShowtimeShowtimeIdAndSeatSeatId(Integer showtimeId, Integer seatId);
+    boolean existsByShowtimeShowtimeIdAndSeatSeatIdIn(Integer showtimeId, Collection<Integer> seatIds);
     List<Ticket> findByBookingBookingId(Integer bookingId);
     long countByShowtimeShowtimeId(Integer showtimeId);
 

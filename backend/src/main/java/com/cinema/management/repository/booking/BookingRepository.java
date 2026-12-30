@@ -19,9 +19,19 @@ public interface BookingRepository extends JpaRepository<Booking, Integer> {
     @Query("select b from Booking b where b.bookingId = :bookingId")
     Optional<Booking> findDetailsById(@Param("bookingId") Integer bookingId);
 
+    // One List collection per query: joining several would multiply rows (and Hibernate rejects it).
+    @EntityGraph(attributePaths = {"tickets.showtime.movie", "tickets.seat"})
     @Query("select b from Booking b where b.bookingId = :bookingId and b.user.userId = :userId")
-    Optional<Booking> findDetailsByIdAndUserId(@Param("bookingId") Integer bookingId,
+    Optional<Booking> findWithTicketsByIdAndUserId(@Param("bookingId") Integer bookingId,
                                                @Param("userId") Integer userId);
+
+    @EntityGraph(attributePaths = {"bookingCombos.combo"})
+    @Query("select b from Booking b where b.bookingId = :bookingId")
+    Optional<Booking> findWithCombosById(@Param("bookingId") Integer bookingId);
+
+    @EntityGraph(attributePaths = {"payments.paymentMethod"})
+    @Query("select b from Booking b where b.bookingId = :bookingId")
+    Optional<Booking> findWithPaymentsById(@Param("bookingId") Integer bookingId);
 
     long countByStatus(String status);
 }

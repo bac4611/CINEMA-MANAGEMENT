@@ -10,6 +10,7 @@ import java.util.List;
 public class PaymentPageViewModel {
     private String paymentReference = "";
     private String movieTitle = "";
+    private String posterUrl = "";
     private String cinemaFormat = "";
     private String selectedDate = "";
     private String selectedTime = "";

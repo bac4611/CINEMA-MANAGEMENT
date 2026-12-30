@@ -6,6 +6,7 @@ import com.cinema.management.service.cache.chatbot.ChatbotDataCache.MetadataSnap
 import com.cinema.management.service.cache.chatbot.ChatbotDataCache.ShowtimeSnapshot;
 import com.cinema.management.service.cache.theater.SeatLayoutCache.LayoutSnapshot;
 import com.cinema.management.service.cache.theater.ShowtimeCache.BookingSnapshot;
+import com.cinema.management.service.cache.theater.ShowtimeCache.DetailsSnapshot;
 import com.cinema.management.service.cache.theater.ShowtimeCache.MovieSnapshot;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
@@ -47,6 +48,14 @@ public class RedisCacheConfiguration {
             @Value("${cinema.cache.schedule.ttl:60s}") Duration ttl,
             @Value("${cinema.cache.redis-prefix:cinema:local:v1:}") String prefix) {
         return createStore(connectionFactory, json, enabled, ttl, prefix, "booking-schedule", BookingSnapshot.class);
+    }
+
+    @Bean("bookingDetailsStore")
+    public Cache bookingDetailsStore(RedisConnectionFactory connectionFactory, ObjectMapper json,
+            @Value("${cinema.cache.schedule.enabled:true}") boolean enabled,
+            @Value("${cinema.cache.schedule.ttl:60s}") Duration ttl,
+            @Value("${cinema.cache.redis-prefix:cinema:local:v1:}") String prefix) {
+        return createStore(connectionFactory, json, enabled, ttl, prefix, "booking-details", DetailsSnapshot.class);
     }
 
     @Bean("movieScheduleStore")

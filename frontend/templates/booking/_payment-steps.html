@@ -1,0 +1,5 @@
+<ol xmlns:th="http://www.thymeleaf.org" th:fragment="steps(current)" class="pay-steps" aria-label="Các bước đặt vé">
+    <li th:each="step,s : ${ {'Suất chiếu','Ghế','Bắp nước','Xác nhận','Thanh toán'} }" th:text="${step}"
+        th:classappend="${s.count < current ? 'is-done' : (s.count == current ? 'is-current' : '')}"
+        th:attr="aria-current=${s.count == current ? 'step' : null}"></li>
+</ol>

@@ -2281,3 +2281,63 @@ h3 {
 .success-actions .primary-button,.success-actions .secondary-button {box-sizing:border-box;height:auto;min-height:48px;margin:0;padding:14px 12px;font-size:14px;line-height:1.5;text-align:center;text-decoration:none;}
 @media(max-width:800px){.success-receipt__grid{grid-template-columns:1fr;gap:28px;}.success-summary{padding:22px;}.payment-success-page{padding:24px 0 40px;}}
 @media(max-width:420px){.success-details > div{grid-template-columns:82px minmax(0,1fr);gap:12px;}.success-receipt{padding:20px 16px;}.success-ticket-list li{padding:12px;}}
+
+/* Checkout and QR payment pages. */
+.pay-page{padding:0 0 72px}
+.pay-page .brand{text-decoration:none}
+.pay-timer .booking-countdown{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border:1px solid rgba(244,187,146,.4);border-radius:999px;color:var(--muted);font-size:13px;background:rgba(33,31,30,.9)}
+.pay-timer .booking-countdown strong{color:var(--peach);font-size:16px;font-variant-numeric:tabular-nums}
+.pay-steps{display:flex;gap:10px;list-style:none;margin:0;padding:26px 0 0}
+.pay-steps li{flex:1;padding-top:12px;border-top:2px solid var(--line);color:#8d8078;font-size:13px;font-weight:600}
+.pay-steps li.is-done{border-color:var(--primary);color:var(--muted)}
+.pay-steps li.is-current{border-color:var(--peach);color:var(--peach)}
+.pay-heading{padding:34px 0 26px}
+.pay-heading h1{font-size:clamp(28px,3.4vw,40px);line-height:1.2;margin:0 0 8px}
+.pay-heading p{margin:0;color:var(--muted);line-height:1.6}
+.pay-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+.pay-card{padding:28px}
+.pay-card h2{font-size:20px;line-height:1.35;letter-spacing:-.01em;margin:0}
+.pay-movie{display:grid;grid-template-columns:132px minmax(0,1fr);gap:24px}
+.pay-movie img{width:132px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block}
+.pay-movie h2{font-size:clamp(22px,2.4vw,28px);margin-bottom:20px;overflow-wrap:anywhere}
+.pay-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin:0}
+.pay-facts dt,.pay-field dt{color:var(--muted);font-size:13px;margin-bottom:4px}
+.pay-facts dd{margin:0;color:var(--cream);font-size:16px;font-weight:700}
+.pay-seats{display:flex;flex-wrap:wrap;gap:6px}
+.pay-seats span{padding:3px 10px;border-radius:5px;background:rgba(244,187,146,.14);color:var(--peach);font-size:15px}
+.pay-lines{margin-top:26px;padding-top:22px;border-top:1px dashed var(--line);display:grid;gap:13px}
+.pay-line{display:flex;justify-content:space-between;gap:20px;color:#d4c8c0;font-size:15px;line-height:1.5}
+.pay-line strong{color:var(--cream);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pay-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:20px 0 24px;padding-top:18px;border-top:1px solid var(--line)}
+.pay-total span{color:var(--muted)}
+.pay-total strong{color:var(--peach);font-size:28px;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pay-card .primary-button{font-size:16px;font-weight:700;border-radius:8px}
+.pay-card .secondary-button{margin-top:12px;border-radius:8px;font-size:14px}
+.pay-note{margin:18px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+.pay-qr{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:center}
+.pay-qr__code{padding:14px;border-radius:12px;background:#fff}
+.pay-qr__code img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
+.pay-fields{margin:0;display:grid;gap:18px}
+.pay-field dd{margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;overflow-wrap:anywhere}
+.pay-field--amount dd{color:var(--peach);font-size:30px;letter-spacing:-.02em}
+.pay-field--ref dd{padding:10px 10px 10px 14px;border:1px solid var(--line);border-radius:8px;background:rgba(10,10,10,.3);font-size:15px}
+.pay-copy{flex:none;min-height:36px;padding:0 13px;border:1px solid rgba(244,187,146,.4);border-radius:6px;background:transparent;color:var(--peach);font-size:13px;font-weight:700;cursor:pointer}
+.pay-copy:hover{background:rgba(244,187,146,.12)}
+.pay-state{display:flex;align-items:center;gap:12px;margin:26px 0 0;padding:15px 18px;border-radius:8px;background:rgba(244,187,146,.08);color:var(--cream);font-size:15px}
+.pay-state::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--peach);animation:payPulse 1.6s ease-in-out infinite}
+.pay-state.is-stopped::before{animation:none;background:#8d8078}
+.pay-dev{margin-top:4px}
+.pay-page .booking-alert{margin-bottom:20px;padding:14px 18px;border:1px solid rgba(239,68,68,.5);border-radius:8px;color:#ffd9d2;background:rgba(239,68,68,.08)}
+.pay-timer .booking-countdown.is-urgent{border-color:#ef4444}
+.pay-timer .booking-countdown.is-urgent strong{color:#f87171}
+@keyframes payPulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.pay-state::before{animation:none}}
+.pay-summary .pay-movie{grid-template-columns:76px minmax(0,1fr);gap:16px;align-items:center}
+.pay-summary .pay-movie img{width:76px}
+.pay-summary .pay-movie h2{font-size:18px;margin-bottom:6px}
+.pay-summary .pay-movie p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.pay-summary .pay-lines{margin-top:20px;padding-top:18px}
+.pay-summary .pay-total{margin-bottom:0}
+.pay-summary .pay-total strong{font-size:20px}
+@media(max-width:960px){.pay-grid{grid-template-columns:minmax(0,1fr)}.pay-qr{grid-template-columns:minmax(0,1fr);gap:24px}.pay-qr__code{width:min(300px,100%);margin:0 auto}}
+@media(max-width:560px){.pay-card{padding:20px}.pay-steps li{font-size:11px}.pay-heading{padding:26px 0 20px}.pay-page .header-row{gap:10px}.pay-timer{gap:12px}.pay-timer .booking-countdown span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pay-timer .cancel-button{white-space:nowrap}.pay-movie{grid-template-columns:88px minmax(0,1fr);gap:16px}.pay-movie img{width:88px}.pay-facts{gap:14px 12px}.pay-facts dd{font-size:15px}}

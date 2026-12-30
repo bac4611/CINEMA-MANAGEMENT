@@ -1,12 +1,53 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layouts/booking :: layout(~{::title}, ~{::main}, ~{::script})}">
-<head><title>Xác nhận đặt vé - Cosmos Cinema</title></head><body>
-<main th:with="b=${booking}">
-  <header class="site-header"><div class="shell header-row"><a th:href="@{/home}" class="brand"><span class="brand-mark"></span><span>COSMOS</span></a><div class="booking-header-actions"><div th:replace="~{booking/_booking-timer :: timer(${b.bookingExpiresAtUtc})}"></div><form th:action="@{/booking/cancel-booking}" method="post"><button class="cancel-button">Hủy đặt vé</button></form></div></div></header>
-  <div class="shell"><div class="step-heading"><div><p class="eyebrow">Bước 4 · Xác nhận</p><h1>Kiểm tra đơn hàng</h1><p class="subtitle">Kiểm tra thông tin trước khi chuyển sang thanh toán.</p></div></div><div th:if="${paymentError}" class="booking-alert" th:text="${paymentError}"></div>
-    <div class="content-summary-grid"><section class="card checkout-card"><h2 th:text="${b.movieTitle}"></h2><div class="checkout-detail"><strong>Suất chiếu</strong><span th:text="|${b.selectedDate} · ${b.selectedTime} · ${b.cinemaFormat}|"></span></div><div class="checkout-detail"><strong>Ghế</strong><span th:text="${#strings.listJoin(b.selectedSeats, ', ')}"></span></div><h3>Chi tiết thanh toán</h3><div class="total-line"><span>Vé</span><strong th:text="${#numbers.formatDecimal(b.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
-      <div th:each="item : ${b.concessions}" th:if="${item.selectedQuantity > 0}" class="checkout-detail"><span th:text="|${item.selectedQuantity} × ${item.name}|"></span><strong th:text="${#numbers.formatDecimal(item.price.doubleValue() * item.selectedQuantity,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
-      </section>
-      <aside class="card booking-order-summary"><h2>Tổng thanh toán</h2><div class="summary-total"><span>Thành tiền</span><strong th:text="${#numbers.formatDecimal(b.grandTotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div><form th:action="@{/booking/start-payment}" method="post"><button class="primary-button full">Thanh toán bằng QR →</button></form><a th:href="@{/booking/select-concessions}" class="secondary-button full">← Quay lại</a><p class="summary-secure">🔒 Giao dịch được bảo mật.</p></aside></div>
-  </div>
-</main><script></script></body></html>
+<head><title>Xác nhận đặt vé - Cosmos Cinema</title></head>
+<body>
+<main class="pay-page" th:with="b=${booking}">
+    <header class="site-header">
+        <div class="shell header-row">
+            <a th:href="@{/home}" class="brand"><span class="brand-mark"></span><span>COSMOS</span></a>
+            <div class="booking-header-actions pay-timer" th:with="timerLabel='Giữ ghế còn'">
+                <div th:replace="~{booking/_booking-timer :: timer(${b.bookingExpiresAtUtc})}"></div>
+                <form th:action="@{/booking/cancel-booking}" method="post"><button class="cancel-button">Hủy đặt vé</button></form>
+            </div>
+        </div>
+    </header>
+    <div class="shell">
+        <ol th:replace="~{booking/_payment-steps :: steps(4)}"></ol>
+        <div class="pay-heading">
+            <h1>Kiểm tra đơn hàng</h1>
+            <p>Xem lại suất chiếu và ghế trước khi thanh toán.</p>
+        </div>
+        <div th:if="${paymentError}" class="booking-alert" role="alert" th:text="${paymentError}"></div>
+        <div class="pay-grid">
+            <section class="card pay-card">
+                <div class="pay-movie">
+                    <img th:src="${#strings.isEmpty(b.posterUrl) ? '/images/common/cosmos.png' : b.posterUrl}" th:alt="|Poster ${b.movieTitle}|">
+                    <div>
+                        <h2 th:text="${b.movieTitle}"></h2>
+                        <dl class="pay-facts">
+                            <div><dt>Ngày chiếu</dt><dd th:text="|${#strings.substring(b.selectedDate,8,10)}/${#strings.substring(b.selectedDate,5,7)}/${#strings.substring(b.selectedDate,0,4)}|"></dd></div>
+                            <div><dt>Giờ chiếu</dt><dd th:text="${b.selectedTime}"></dd></div>
+                            <div><dt>Định dạng</dt><dd th:text="${b.cinemaFormat}"></dd></div>
+                            <div><dt>Ghế</dt><dd class="pay-seats"><span th:each="seat : ${b.selectedSeats}" th:text="${seat}"></span></dd></div>
+                        </dl>
+                    </div>
+                </div>
+                <div class="pay-lines">
+                    <div class="pay-line"><span th:text="|${b.selectedSeats.size()} vé xem phim|"></span><strong th:text="${#numbers.formatDecimal(b.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                    <div th:each="item : ${b.concessions}" th:if="${item.selectedQuantity > 0}" class="pay-line"><span th:text="|${item.selectedQuantity} × ${item.name}|"></span><strong th:text="${#numbers.formatDecimal(item.price.doubleValue() * item.selectedQuantity,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                </div>
+            </section>
+            <aside class="card pay-card">
+                <h2>Tổng thanh toán</h2>
+                <div class="pay-total"><span>Thành tiền</span><strong th:text="${#numbers.formatDecimal(b.grandTotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                <form th:action="@{/booking/start-payment}" method="post"><button class="primary-button full">Thanh toán bằng QR</button></form>
+                <a th:href="@{/booking/select-concessions}" class="secondary-button full">Quay lại chọn bắp nước</a>
+                <p class="pay-note">Chuyển khoản bằng ứng dụng ngân hàng. Ghế của bạn được giữ đến khi hết thời gian đếm ngược.</p>
+            </aside>
+        </div>
+    </div>
+</main>
+<script></script>
+</body>
+</html>
