@@ -165,14 +165,17 @@ public class DefaultStaffService implements StaffService {
         for (Entry entry : incoming) {
             if (entry.id() <= 0) continue;
             Showtime current = oldById.get(entry.id());
-            if ((tickets.countByShowtimeShowtimeId(entry.id()) > 0 || showtimes.countBookingReferences(entry.id()) > 0) &&
-                    (!current.getMovie().getMovieId().equals(entry.movie().getMovieId())
-                            || !current.getRoom().getRoomId().equals(entry.room().getRoomId())
-                            || !current.getStartTime().equals(entry.start()) || !current.getEndTime().equals(entry.end())))
+            boolean changed = !current.getMovie().getMovieId().equals(entry.movie().getMovieId())
+                    || !current.getRoom().getRoomId().equals(entry.room().getRoomId())
+                    || !current.getStartTime().equals(entry.start()) || !current.getEndTime().equals(entry.end());
+            // Query bookings only for changed showtimes. One query for all of them would make SQL Server
+            // lock the bookings of every showtime until this serializable transaction ends.
+            if (changed && (tickets.countByShowtimeShowtimeId(entry.id()) > 0 || showtimes.countBookingReferences(entry.id()) > 0))
                 return OperationResult.failure(Status.CONFLICT, "Suất chiếu đã có vé nên không thể thay đổi.");
         }
-        List<Entry> retainedTicketed = old.stream().filter(item -> !ids.contains(item.getShowtimeId())
-                        && tickets.countByShowtimeShowtimeId(item.getShowtimeId()) > 0)
+        List<Showtime> removed = old.stream().filter(item -> !ids.contains(item.getShowtimeId())).toList();
+        List<Entry> retainedTicketed = removed.stream()
+                .filter(item -> tickets.countByShowtimeShowtimeId(item.getShowtimeId()) > 0)
                 .map(item -> new Entry(item.getShowtimeId(), item.getMovie(), item.getRoom(), item.getStartTime(),
                         item.getEndTime(), item.getBasePrice())).toList();
         List<Entry> finalEntries = new ArrayList<>(retainedTicketed); finalEntries.addAll(incoming);
@@ -188,13 +191,11 @@ public class DefaultStaffService implements StaffService {
             for (int i = 1; i < ordered.size(); i++) if (ordered.get(i).start().isBefore(ordered.get(i - 1).end()))
                 return OperationResult.failure(Status.CONFLICT, "Phòng chiếu đã có lịch bị trùng giờ.");
         }
-        List<Showtime> removable = old.stream().filter(item -> !ids.contains(item.getShowtimeId())
-                && tickets.countByShowtimeShowtimeId(item.getShowtimeId()) == 0).toList();
-        if (!retainedTicketed.isEmpty() || removable.stream().anyMatch(item -> showtimes.countBookingReferences(item.getShowtimeId()) > 0))
+        if (!retainedTicketed.isEmpty() || removed.stream().anyMatch(item -> showtimes.countBookingReferences(item.getShowtimeId()) > 0))
             return OperationResult.failure(Status.CONFLICT, "Không thể xóa suất chiếu đã có vé hoặc phiên đặt chỗ/thanh toán.");
         int created = 0;
         try {
-            showtimes.deleteAll(removable);
+            showtimes.deleteAll(removed);
             for (Entry entry : incoming) {
                 Showtime value = entry.id() > 0 ? oldById.get(entry.id()) : new Showtime();
                 value.setMovie(entry.movie()); value.setRoom(entry.room()); value.setDate(date);
@@ -209,7 +210,7 @@ public class DefaultStaffService implements StaffService {
         scheduleCache.evictAllAfterCommit();
         chatbotData.evictShowtimesAfterCommit();
         return new OperationResult(Status.SUCCESS, "Lưu lịch chiếu thành công.", finalEntries.size(), created,
-                incoming.size() - created, removable.size());
+                incoming.size() - created, removed.size());
     }
 
     @Override @Transactional(readOnly = true)
