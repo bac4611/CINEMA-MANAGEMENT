@@ -27,7 +27,11 @@ public interface TicketRepository extends JpaRepository<Ticket, Integer> {
     @EntityGraph(attributePaths = {"booking.user", "showtime.movie", "showtime.room", "seat"})
     List<Ticket> findByShowtimeShowtimeId(Integer showtimeId);
 
-    @EntityGraph(attributePaths = {"booking.user", "showtime.movie", "showtime.room", "seat"})
-    List<Ticket> findAllByOrderByShowtimeStartTimeDesc();
+    @Query("""
+            select new com.cinema.management.repository.theater.projection.IdCount(
+                t.showtime.room.roomId, count(distinct t.booking.bookingId))
+            from Ticket t group by t.showtime.room.roomId
+            """)
+    List<IdCount> countBookingsByRoom();
 }
 

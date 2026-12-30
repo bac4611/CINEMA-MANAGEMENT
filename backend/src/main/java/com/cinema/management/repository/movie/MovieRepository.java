@@ -25,6 +25,11 @@ public interface MovieRepository extends JpaRepository<Movie, Integer> {
                  + (SELECT COUNT(*) FROM Reviews WHERE MovieID = :movieId)
             """, nativeQuery = true)
     long countBookingReferences(@Param("movieId") Integer movieId);
+
+    @EntityGraph(attributePaths = {"country", "language"})
+    @Query("select m from Movie m order by m.movieId")
+    List<Movie> findAllWithCountryAndLanguage();
+
     List<Movie> findByTitleContainingIgnoreCaseOrderByReleaseDateDesc(String title);
     List<Movie> findByReleaseDateGreaterThanEqualOrderByReleaseDate(LocalDate releaseDate);
 

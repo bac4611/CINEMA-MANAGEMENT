@@ -13,8 +13,11 @@ import com.cinema.management.model.viewmodel.staff.*;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.booking.*;
 import com.cinema.management.repository.movie.*;
+import com.cinema.management.repository.movie.projection.MovieGenreName;
+import com.cinema.management.repository.movie.projection.MoviePersonName;
 import com.cinema.management.repository.payment.PaymentRepository;
 import com.cinema.management.repository.theater.*;
+import com.cinema.management.repository.theater.projection.IdCount;
 import com.cinema.management.service.home.MovieInformationCache;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import com.cinema.management.service.cache.theater.ShowtimeCache;
@@ -71,9 +74,13 @@ public class DefaultStaffService implements StaffService {
     @Override @Transactional(readOnly = true)
     public StaffScheduleViewModel getSchedulePage() {
         StaffScheduleViewModel result = new StaffScheduleViewModel();
-        result.setMovies(movies.findAll().stream()
+        // One query per kind of data, instead of one per movie.
+        Map<Integer, String> genreNames = namesByMovie(movieGenres.findAllNames(), MovieGenreName::movieId, MovieGenreName::name);
+        Map<Integer, String> directorNames = namesByMovie(movieDirectors.findAllPersonNames(), MoviePersonName::movieId, MoviePersonName::fullName);
+        Map<Integer, String> castNames = namesByMovie(movieCasts.findAllPersonNames(), MoviePersonName::movieId, MoviePersonName::fullName);
+        result.setMovies(movies.findAllWithCountryAndLanguage().stream()
                 .sorted(Comparator.comparing(Movie::getReleaseDate, Comparator.nullsLast(Comparator.reverseOrder())))
-                .map(this::mapMovie).toList());
+                .map(movie -> mapMovie(movie, genreNames, directorNames, castNames)).toList());
         result.setRooms(roomSummaries());
         return result;
     }
@@ -207,20 +214,12 @@ public class DefaultStaffService implements StaffService {
 
     @Override @Transactional(readOnly = true)
     public StaffHallsViewModel getHalls() {
-        List<Ticket> allTickets = tickets.findAllByOrderByShowtimeStartTimeDesc();
-        List<StaffReservationViewModel> reservations = staffReservations(allTickets);
+        Map<Integer, Long> reservations = countsById(tickets.countBookingsByRoom());
         StaffHallsViewModel result = new StaffHallsViewModel();
         result.setRooms(roomSummaries().stream().map(summary -> {
-            List<Seat> roomSeats = seats.findByRoomRoomIdOrderBySeatCode(summary.getRoomId());
             StaffHallViewModel hall = new StaffHallViewModel();
-            hall.setRoomId(summary.getRoomId()); hall.setRoomName(summary.getRoomName()); hall.setSeatCount(roomSeats.size());
-            hall.setRegularCount(countType(roomSeats, "Regular")); hall.setVipCount(countType(roomSeats, "VIP"));
-            hall.setCoupleCount(countType(roomSeats, "Couple"));
-            hall.setOrderedCount((int) roomSeats.stream().filter(seat -> !"Not Order".equals(seat.getSeatStatus())).count());
-            List<StaffReservationViewModel> roomReservations = reservations.stream()
-                    .filter(item -> item.getRoomId() == summary.getRoomId()).toList();
-            hall.setReservationCount(roomReservations.size()); hall.setReservations(roomReservations);
-            hall.setColumnCount(columnCount(roomSeats)); hall.setRows(staffSeatRows(roomSeats, hall.getColumnCount()));
+            hall.setRoomId(summary.getRoomId()); hall.setRoomName(summary.getRoomName()); hall.setSeatCount(summary.getSeatCount());
+            hall.setReservationCount(reservations.getOrDefault(summary.getRoomId(), 0L).intValue());
             return hall;
         }).toList());
         return result;
@@ -308,24 +307,35 @@ public class DefaultStaffService implements StaffService {
     }
 
     private List<StaffRoomSummaryViewModel> roomSummaries() {
-        return rooms.findAll().stream().sorted(Comparator.comparing(Room::getRoomId)).map(room -> {
+        List<Room> allRooms = rooms.findAll();
+        Map<Integer, Long> seatCounts = countsById(seats.countSeatsByRoomIds(allRooms.stream().map(Room::getRoomId).toList()));
+        return allRooms.stream().sorted(Comparator.comparing(Room::getRoomId)).map(room -> {
             StaffRoomSummaryViewModel value = new StaffRoomSummaryViewModel(); value.setRoomId(room.getRoomId());
-            value.setRoomName(room.getRoomName()); value.setSeatCount(seats.findByRoomRoomIdOrderBySeatCode(room.getRoomId()).size());
+            value.setRoomName(room.getRoomName()); value.setSeatCount(seatCounts.getOrDefault(room.getRoomId(), 0L).intValue());
             String type = roomType(room.getRoomName()); value.setDisplayType(type);
             value.setTagCssClass("tag-" + type.toLowerCase(Locale.ROOT)); return value;
         }).toList();
     }
 
-    private MovieViewModel mapMovie(Movie movie) {
+    private Map<Integer, Long> countsById(List<IdCount> counts) {
+        return counts.stream().collect(Collectors.toMap(IdCount::id, IdCount::count));
+    }
+
+    private <T> Map<Integer, String> namesByMovie(List<T> rows, Function<T, Integer> movieId, Function<T, String> name) {
+        return rows.stream().collect(Collectors.groupingBy(movieId, Collectors.mapping(name, Collectors.joining(", "))));
+    }
+
+    private MovieViewModel mapMovie(Movie movie, Map<Integer, String> genreNames, Map<Integer, String> directorNames,
+                                    Map<Integer, String> castNames) {
         MovieViewModel value = new MovieViewModel(); value.setMovieId(movie.getMovieId()); value.setTitle(movie.getTitle());
         value.setDuration(movie.getDuration()); value.setPosterUrl(movie.getPosterUrl()); value.setSynopsis(movie.getSynopsis());
         value.setReleaseDate(movie.getReleaseDate()); value.setAgeRating(movie.getAgeRating());
         value.setTrailer(cleanTrailer(movie.getTrailer())); value.setAvailableFormats(extractFormats(movie.getTrailer()));
         if (movie.getLanguage() != null) { value.setLanguageId(movie.getLanguage().getLanguageId()); value.setLanguageName(movie.getLanguage().getLanguageName()); }
         if (movie.getCountry() != null) { value.setCountryId(movie.getCountry().getCountryId()); value.setCountryName(movie.getCountry().getCountryName()); }
-        value.setGenre(joinGenres(movie.getMovieId()));
-        value.setMovieDirector(String.join(", ", movieDirectors.findPersonNamesByMovieId(movie.getMovieId())));
-        value.setMovieCast(String.join(", ", movieCasts.findPersonNamesByMovieId(movie.getMovieId())));
+        value.setGenre(genreNames.getOrDefault(movie.getMovieId(), ""));
+        value.setMovieDirector(directorNames.getOrDefault(movie.getMovieId(), ""));
+        value.setMovieCast(castNames.getOrDefault(movie.getMovieId(), ""));
         return value;
     }
 
@@ -355,18 +365,6 @@ public class DefaultStaffService implements StaffService {
             link.setMovieId(movieId); link.setPersonId(person.getPersonId()); movieCasts.save(link); }
     }
 
-    private List<StaffReservationViewModel> staffReservations(List<Ticket> source) {
-        return source.stream().collect(Collectors.groupingBy(ticket -> ticket.getBooking().getBookingId())).values().stream().map(group -> {
-            Ticket first = group.get(0); Booking booking = first.getBooking(); StaffReservationViewModel value = new StaffReservationViewModel();
-            value.setBookingId(booking.getBookingId()); value.setRoomId(first.getShowtime().getRoom().getRoomId());
-            value.setRoomName(first.getShowtime().getRoom().getRoomName()); value.setCustomerName(booking.getUser().getFullName());
-            value.setCustomerEmail(booking.getUser().getEmail()); value.setMovieTitle(first.getShowtime().getMovie().getTitle());
-            value.setBookingDate(booking.getBookingDate()); value.setShowtimeStart(first.getShowtime().getStartTime());
-            value.setSeatCodes(group.stream().map(item -> item.getSeat().getSeatCode()).sorted().collect(Collectors.joining(", ")));
-            value.setTicketCount(group.size()); value.setTotalAmount(booking.getTotalAmount()); value.setStatus(booking.getStatus()); return value;
-        }).sorted(Comparator.comparing(StaffReservationViewModel::getShowtimeStart).reversed()).toList();
-    }
-
     private List<ScreeningRoomStateViewModel.Reservation> screeningReservations(List<Ticket> source) {
         return source.stream().collect(Collectors.groupingBy(ticket -> ticket.getBooking().getBookingId())).values().stream().map(group -> {
             Booking booking = group.get(0).getBooking(); ScreeningRoomStateViewModel.Reservation value = new ScreeningRoomStateViewModel.Reservation();
@@ -392,17 +390,6 @@ public class DefaultStaffService implements StaffService {
             var row = new ScreeningRoomStateViewModel.SeatRow(); row.setRowLabel(entry.getKey()); row.setSeats(entry.getValue().stream().sorted(Comparator.comparingInt(item -> seatNumberValue(item.getSeatCode()))).toList()); return row;
         }).toList(); }
 
-    private List<StaffSeatRowViewModel> staffSeatRows(List<Seat> source, int columns) { return source.stream()
-            .collect(Collectors.groupingBy(seat -> rowLabel(seat.getSeatCode()), TreeMap::new, Collectors.toList())).entrySet().stream().map(entry -> {
-                StaffSeatRowViewModel row = new StaffSeatRowViewModel(); row.setRowLabel(entry.getKey()); List<StaffSeatViewModel> cells = new ArrayList<>();
-                for (Seat seat : entry.getValue().stream().sorted(Comparator.comparingInt(item -> seatNumberValue(item.getSeatCode()))).toList()) { StaffSeatViewModel cell = new StaffSeatViewModel();
-                    cell.setSeatId(seat.getSeatId()); cell.setSeatCode(seat.getSeatCode()); cell.setSeatNumber(seatNumber(seat.getSeatCode())); cell.setSeatType(seat.getSeatType());
-                    cell.setSeatStatus(seat.getSeatStatus()); cell.setColumnSpan("Couple".equals(seat.getSeatType()) ? 2 : 1); cells.add(cell); }
-                row.setSeats(cells); return row; }).toList(); }
-    private int columnCount(List<Seat> source) { return source.stream().collect(Collectors.groupingBy(seat -> rowLabel(seat.getSeatCode()))).values().stream()
-            .mapToInt(row -> row.stream().mapToInt(seat -> "Couple".equals(seat.getSeatType()) ? 2 : 1).sum()).max().orElse(0); }
-    private int countType(List<Seat> source, String type) { return (int) source.stream().filter(seat -> type.equals(seat.getSeatType())).count(); }
-
     private boolean validCombo(Combo combo) { return combo != null && text(combo.getComboName()) && combo.getComboPrice() != null
             && combo.getComboPrice().compareTo(BigDecimal.ZERO) > 0 && combo.getQuantity() >= 0; }
     private boolean validMovie(StaffMovieRequest form) { return form != null && text(form.getTitle()) && form.getDuration() > 0; }
@@ -420,7 +407,6 @@ public class DefaultStaffService implements StaffService {
     private Genre newGenre(String name) { Genre value = new Genre(); value.setName(name); return value; }
     private List<String> names(String value) { if (!text(value)) return List.of(); return Arrays.stream(value.split(",")).map(String::trim).filter(this::text)
             .collect(Collectors.collectingAndThen(Collectors.toMap(item -> item.toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a, LinkedHashMap::new), map -> new ArrayList<>(map.values()))); }
-    private String joinGenres(int movieId) { return movieGenres.findByMovieId(movieId).stream().map(MovieGenre::getGenre).filter(Objects::nonNull).map(Genre::getName).collect(Collectors.joining(", ")); }
     private LocalDateTime parseStart(LocalDate date, String value) { try { return LocalDateTime.of(date, LocalTime.parse(value)); } catch (DateTimeParseException ignored) { return LocalDateTime.parse(value); } }
     private BigDecimal basePrice(String room, LocalDate date) { boolean weekend = date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
         if (isImax(room)) return BigDecimal.valueOf(weekend ? 165_000 : 135_000); return BigDecimal.valueOf(weekend ? 85_000 : 65_000); }

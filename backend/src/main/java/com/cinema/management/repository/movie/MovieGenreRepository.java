@@ -15,6 +15,13 @@ public interface MovieGenreRepository extends JpaRepository<MovieGenre, MovieGen
             """)
     List<MovieGenreName> findNamesByMovieIds(@Param("movieIds") Collection<Integer> movieIds);
 
+    @Query("""
+            select new com.cinema.management.repository.movie.projection.MovieGenreName(mg.movieId, g.name)
+            from MovieGenre mg join mg.genre g
+            order by mg.movieId, mg.genreId
+            """)
+    List<MovieGenreName> findAllNames();
+
     List<MovieGenre> findByMovieId(Integer movieId);
     void deleteByMovieId(Integer movieId);
 }
