@@ -618,7 +618,9 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public PaymentViewResult getPaymentPage(int userId, String paymentReference) {
-        var state = paymentIntents.findPaymentPageByReferenceAndUserId(paymentReference, userId).orElse(null);
+        var state = (unmatchedPayments.isAvailable()
+                ? paymentIntents.findPaymentPageByReferenceAndUserId(paymentReference, userId)
+                : paymentIntents.findPaymentPageWithoutReview(paymentReference, userId)).orElse(null);
         if (state == null) {
             return new PaymentViewResult(Status.NOT_FOUND, null, null, "Phiên thanh toán không tồn tại.");
         }
@@ -712,7 +714,9 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public PaymentStatusResult getPaymentStatus(int userId, String paymentReference) {
-        var state = paymentIntents.findPaymentState(paymentReference, userId).orElse(null);
+        var state = (unmatchedPayments.isAvailable()
+                ? paymentIntents.findPaymentState(paymentReference, userId)
+                : paymentIntents.findPaymentStateWithoutReview(paymentReference, userId)).orElse(null);
         if (state == null) {
             return new PaymentStatusResult(Status.NOT_FOUND, null);
         }

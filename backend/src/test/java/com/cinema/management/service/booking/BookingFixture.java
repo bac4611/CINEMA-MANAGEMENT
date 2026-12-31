@@ -98,10 +98,12 @@ public final class BookingFixture {
     public int seat(int index) { return seats.get(index).getSeatId(); }
 
     /** Seats A1 and A2 and two combos: 240,000. */
-    public String startPayment(User user) {
+    public String startPayment(User user) { return startPayment(user, 0); }
+
+    public String startPayment(User user, int firstSeat) {
         UUID hold = select(user);
-        service.updateSeat(hold, seat(0), true);
-        service.updateSeat(hold, seat(1), true);
+        service.updateSeat(hold, seat(firstSeat), true);
+        service.updateSeat(hold, seat(firstSeat + 1), true);
         service.updateCombo(hold, combo.getComboId(), 2);
         return service.startPayment(user.getUserId(), hold).paymentReference();
     }

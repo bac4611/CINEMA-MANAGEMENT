@@ -24,10 +24,12 @@ public class UnmatchedPaymentService {
 
     private final UnmatchedPaymentRepository payments;
     private final UserRepository users;
+    private final UnmatchedPaymentTable table;
 
-    public UnmatchedPaymentService(UnmatchedPaymentRepository payments, UserRepository users) {
+    public UnmatchedPaymentService(UnmatchedPaymentRepository payments, UserRepository users, UnmatchedPaymentTable table) {
         this.payments = payments;
         this.users = users;
+        this.table = table;
     }
 
     /** Runs in the webhook's transaction: SePay only hears "received" once the transfer is stored. */
@@ -60,8 +62,11 @@ public class UnmatchedPaymentService {
     /** Money arrived for this order that staff still have to look at. */
     @Transactional(readOnly = true)
     public boolean isUnderReview(int paymentIntentId) {
-        return payments.existsByPaymentIntentPaymentIntentIdAndResolvedAtUtcIsNull(paymentIntentId);
+        return table.isPresent() && payments.existsByPaymentIntentPaymentIntentIdAndResolvedAtUtcIsNull(paymentIntentId);
     }
+
+    /** False while the database lacks the table; queries must then not mention it. */
+    public boolean isAvailable() { return table.isPresent(); }
 
     @Transactional(readOnly = true)
     public long countOpen() {

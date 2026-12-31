@@ -22,14 +22,25 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, In
                 where u.paymentIntent = p and u.resolvedAtUtc is null)
                 then true else false end as underReview from PaymentIntent p
             """;
+    // For a database that does not have the table of unmatched transfers yet.
+    String SELECT_WITHOUT_REVIEW = "select p as intent, false as underReview from PaymentIntent p ";
+    String PAGE_DETAILS = """
+             join fetch p.user left join fetch p.bookingHold h left join fetch h.movie
+            left join fetch h.showtime s left join fetch s.room
+            """;
     String OWN_REFERENCE = " where p.paymentReference = :reference and p.user.userId = :userId";
 
-    @Query(SELECT_STATE + """
-            join fetch p.user left join fetch p.bookingHold h left join fetch h.movie
-            left join fetch h.showtime s left join fetch s.room
-            """ + OWN_REFERENCE)
+    @Query(SELECT_STATE + PAGE_DETAILS + OWN_REFERENCE)
     Optional<PaymentState> findPaymentPageByReferenceAndUserId(@Param("reference") String reference,
                                                               @Param("userId") Integer userId);
+
+    @Query(SELECT_WITHOUT_REVIEW + PAGE_DETAILS + OWN_REFERENCE)
+    Optional<PaymentState> findPaymentPageWithoutReview(@Param("reference") String reference,
+                                                        @Param("userId") Integer userId);
+
+    @Query(SELECT_WITHOUT_REVIEW + OWN_REFERENCE)
+    Optional<PaymentState> findPaymentStateWithoutReview(@Param("reference") String reference,
+                                                         @Param("userId") Integer userId);
 
     @Query(SELECT_STATE + OWN_REFERENCE)
     Optional<PaymentState> findPaymentState(@Param("reference") String reference, @Param("userId") Integer userId);
