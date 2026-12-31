@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Tables are created by hand. A feature whose table is still missing stays off instead of breaking pages. */
+/** New tables are created at start, if the database login may do that. Until then their feature stays off. */
 public abstract class ManualTable {
     private final Logger log = LoggerFactory.getLogger(getClass());
     private final String name;
@@ -43,7 +43,7 @@ public abstract class ManualTable {
             confirmed = true;
         } catch (InvalidDataAccessResourceUsageException missing) {
             if (present) {
-                log.error("{} is missing, so {}. Run database/migrations/{} on this database.", name, consequence, script);
+                log.error("{} is missing, so {}. The migration {} did not run on this database.", name, consequence, script);
             }
             present = false;
         } catch (RuntimeException unavailable) {

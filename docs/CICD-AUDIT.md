@@ -57,7 +57,8 @@ khác với skipped.
 - `.env` trên VPS chứa SQL Server URL/user/password và JWT_KEY; không truyền các
   giá trị này qua GitHub logs. Linux dùng SQL authentication, không dùng Windows
   integratedSecurity. Database/schema phải tồn tại và container phải truy cập được.
-- Production không tự tạo schema hay chạy seed/migration; không có database
+- Khi khởi động, ứng dụng chạy các script mới trong `db/migration` (xem DEPLOYMENT.md);
+  không tự tạo database và không chạy seed; không có database
   service, không publish port 1433, không xóa Docker volumes.
 - App bind host `127.0.0.1:8080` (hoặc CINEMA_HTTP_PORT). Cần reverse proxy nếu
   phục vụ Internet; không truy cập trực tiếp bằng public-IP:8080 với cấu hình này.

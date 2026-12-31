@@ -9,7 +9,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Component
 public class UnmatchedPaymentTable extends ManualTable {
     public UnmatchedPaymentTable(UnmatchedPaymentRepository payments, PlatformTransactionManager transactions) {
-        super("Table UnmatchedPayments", "20261231-add-unmatched-payments.sql",
+        super("Table UnmatchedPayments", "V20261231.1__unmatched_payments.sql",
                 "transfers that match no order cannot be kept for staff",
                 () -> payments.existsBySePayTransactionId(0L), transactions);
     }

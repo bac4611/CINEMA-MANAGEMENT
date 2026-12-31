@@ -16,7 +16,7 @@
   <div class="border-b border-outline-variant/30 pb-6"><h1 class="font-display text-5xl font-bold">Thông báo</h1><p class="mt-2 text-on-surface-variant">Viết một lần, hiện trên web và gửi qua email.</p></div>
   <div th:if="${successMessage}" class="ann__note ann__note--good" role="status" th:text="${successMessage}"></div>
   <div th:if="${errorMessage}" class="ann__note ann__note--bad" role="alert" th:text="${errorMessage}"></div>
-  <div th:unless="${available}" class="ann__note ann__note--bad" role="alert">Chưa dùng được vì cơ sở dữ liệu thiếu bảng. Hãy chạy file <code>database/migrations/20261231-add-announcements.sql</code>, trang này tự hoạt động sau khoảng 1 phút.</div>
+  <div th:unless="${available}" class="ann__note ann__note--bad" role="alert">Chưa dùng được vì cơ sở dữ liệu thiếu bảng. Web tự tạo bảng khi khởi động, nhưng tài khoản cơ sở dữ liệu đang dùng có thể chưa có quyền tạo bảng.</div>
 
   <section th:if="${review != null}" class="ann__card ann__review" aria-labelledby="review-title">
     <h2 id="review-title">Kiểm tra trước khi gửi</h2>

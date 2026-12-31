@@ -10,7 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class AnnouncementTables extends ManualTable {
     public AnnouncementTables(AnnouncementRepository announcements, AnnouncementRecipientRepository recipients,
                               MarketingConsentRepository consents, PlatformTransactionManager transactions) {
-        super("A table for announcements", "20261231-add-announcements.sql", "announcements are switched off", () -> {
+        super("A table for announcements", "V20261231.2__announcements.sql", "announcements are switched off", () -> {
             announcements.existsById(0);
             recipients.existsById(new AnnouncementRecipient.Key(0, 0));
             consents.existsById(0);

@@ -385,7 +385,7 @@ class AnnouncementIntegrationTests {
             mvc.perform(as(customer, session(customer), get("/account/profile"))).andExpect(status().isOk())
                     .andExpect(content().string(not(containsString("marketing-consent"))));
             mvc.perform(asAdmin(session(admin), get("/admin/announcements"))).andExpect(status().isOk())
-                    .andExpect(content().string(containsString("20261231-add-announcements.sql")));
+                    .andExpect(content().string(containsString("thiếu bảng")));
             assertDoesNotThrow(mailer::run);
             assertFalse(consents.change(customer.getUserId(), true));
         } finally {

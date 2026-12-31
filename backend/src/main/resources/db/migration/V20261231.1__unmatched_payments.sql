@@ -1,8 +1,5 @@
-USE MovieTicketDB;
-GO
-
--- Money received by bank transfer that did not become tickets. Run this before deploying the version that uses it.
--- Safe to run again: it only creates the table when it is missing.
+-- Money received by bank transfer that did not become tickets.
+-- Some databases already got this table by hand, so it is only created when it is missing.
 IF OBJECT_ID('dbo.UnmatchedPayments', 'U') IS NULL
 CREATE TABLE dbo.UnmatchedPayments (
     UnmatchedPaymentID INT IDENTITY(1,1) NOT NULL,

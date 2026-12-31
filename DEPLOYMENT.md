@@ -225,8 +225,24 @@ saves `.deployed-tag`/`.deployed-compose.yml` and
 restore the last healthy image and Compose snapshot and still exits nonzero,
 failing GitHub Actions. Keep previous image tags available in Docker Hub. The
 script does not roll back database changes or `.env`; make those changes backward
-compatible. It does not remove volumes, run cleanup/prune, or apply migrations.
+compatible. It does not remove volumes or run cleanup/prune.
 One application container is recreated, so a brief interruption is expected.
+
+## Database migrations
+
+At start the application runs the scripts of `backend/src/main/resources/db/migration`
+that this database has not had yet, in the order of their version, and records them in
+`dbo.flyway_schema_history`. A new change needs a new file such as
+`V20270115__add_ticket_checks.sql`; never edit a file that has already been deployed.
+Scripts must keep the previous release working, because a rollback does not undo them.
+
+- A script that fails stops the start, and the deployment restores the previous release.
+- The login of `SPRING_DATASOURCE_USERNAME` needs `CREATE TABLE` and
+  `ALTER, REFERENCES ON SCHEMA::dbo`.
+  Without them the website starts, but features with new tables stay off and the log says so.
+  To keep the everyday login restricted, set `SPRING_FLYWAY_USER` and
+  `SPRING_FLYWAY_PASSWORD` in `.env` to a login that may create tables.
+- `DB_MIGRATIONS_ENABLED=false` turns this off.
 
 ## Monitoring with Prometheus and Grafana
 

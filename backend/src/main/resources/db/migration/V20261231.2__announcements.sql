@@ -1,8 +1,5 @@
-USE MovieTicketDB;
-GO
-
 -- Announcements written by the admin, who has received them by email, and who agreed to receive advertising.
--- Run this before deploying the version that uses it. Safe to run again: it only creates what is missing.
+-- Some databases already got these tables by hand, so only what is missing is created.
 IF OBJECT_ID('dbo.Announcements', 'U') IS NULL
 CREATE TABLE dbo.Announcements (
     AnnouncementID INT IDENTITY(1,1) NOT NULL,
