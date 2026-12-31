@@ -191,12 +191,15 @@ class AnnouncementIntegrationTests {
         tx.executeWithoutResult(status -> {
             var booking = new Booking(); booking.setUser(em.getReference(User.class, buyer.getUserId()));
             booking.setBookingDate(LocalDateTime.now()); booking.setStatus("Confirmed"); em.persist(booking);
+            em.find(User.class, buyer.getUserId()).setExternalProvider("Google");
         });
         String mine = "$[?(@.email == '%s')]";
         mvc.perform(asAdmin(session(admin), get("/admin/announcements/customers"))).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath(mine + ".buyer", buyer.getEmail()).value(true))
                 .andExpect(jsonPath(mine + ".refused", buyer.getEmail()).value(false))
+                .andExpect(jsonPath(mine + ".google", buyer.getEmail()).value(true))
+                .andExpect(jsonPath(mine + ".google", refused.getEmail()).value(false))
                 .andExpect(jsonPath(mine + ".refused", refused.getEmail()).value(true))
                 .andExpect(jsonPath(mine + ".confirmed", "khach-new@example.com").value(false))
                 .andExpect(jsonPath(mine + ".active", "khach-blocked@example.com").value(false))

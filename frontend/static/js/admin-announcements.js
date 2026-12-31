@@ -51,6 +51,7 @@
             if (bad) tag.className = 'is-bad';
             tags.append(tag);
         };
+        if (account.google) add('Google');
         if (account.buyer) add('Đã mua vé');
         if (!account.active) add('Đã khóa', true);
         if (account.refused) add('Đã ngừng nhận quảng cáo', true);
@@ -63,7 +64,7 @@
             everyone = possible.every(other => chosen.has(other.account.id));
             show();
         });
-        return {account, label, input, text: plain(account.name + ' ' + account.email)};
+        return {account, label, input, text: plain([account.name, account.email, account.google ? 'google' : ''].join(' '))};
     }
 
     function choose(test) {

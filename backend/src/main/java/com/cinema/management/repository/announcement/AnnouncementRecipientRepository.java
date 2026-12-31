@@ -25,7 +25,7 @@ public interface AnnouncementRecipientRepository extends JpaRepository<Announcem
     record NextEmail(Integer announcementId, Integer userId, String email, String fullName, boolean allowed) { }
     /** One line of the list in which the admin chooses the recipients. */
     record Account(Integer id, String name, String email, boolean active, boolean confirmed,
-                   boolean refused, boolean buyer) { }
+                   boolean refused, boolean buyer, boolean google) { }
     record StatusCount(Integer announcementId, String status, long count) { }
 
     @Query("select count(u) " + ELIGIBLE)
@@ -55,7 +55,8 @@ public interface AnnouncementRecipientRepository extends JpaRepository<Announcem
                 case when exists (select 1 from MarketingConsent c
                     where c.userId = u.userId and c.withdrawnAtUtc is not null) then true else false end,
                 case when exists (select 1 from Booking b
-                    where b.user = u and b.status = 'Confirmed') then true else false end)
+                    where b.user = u and b.status = 'Confirmed') then true else false end,
+                case when lower(u.externalProvider) = 'google' then true else false end)
             from User u where u.role = 'KhachHang' order by u.fullName, u.userId
             """)
     List<Account> findCustomers();
