@@ -6,6 +6,8 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.domain.Limit;
+
 import java.time.Instant;
 import java.util.*;
 
@@ -18,6 +20,21 @@ public interface BookingHoldRepository extends JpaRepository<BookingHold, UUID> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from BookingHold h where h.bookingHoldId = :holdId")
     Optional<BookingHold> findByIdForUpdate(@Param("holdId") UUID holdId);
+
+    /** Locks them, so that two browsers of one customer cannot both start a new hold. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select h from BookingHold h where h.user.userId = :userId
+              and h.status in ('Pending', 'PaymentPending') and h.expiresAtUtc > :now
+            """)
+    List<BookingHold> findActiveByUserIdForUpdate(@Param("userId") Integer userId, @Param("now") Instant now);
+
+    @Query("""
+            select h.bookingHoldId from BookingHold h
+            where h.status in ('Pending', 'PaymentPending', 'Processing') and h.expiresAtUtc < :time
+            order by h.expiresAtUtc
+            """)
+    List<UUID> findOpenIdsExpiredBefore(@Param("time") Instant time, Limit limit);
 
     @EntityGraph(attributePaths = {"movie", "showtime", "showtime.room", "user"})
     @Query("select h from BookingHold h where h.bookingHoldId = :holdId")

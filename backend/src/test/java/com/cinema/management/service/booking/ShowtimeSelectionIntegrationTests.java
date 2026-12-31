@@ -49,7 +49,7 @@ class ShowtimeSelectionIntegrationTests {
 
     @Test
     void createsHoldWithoutHydratingMovieRoomOrShowtimeEntities() {
-        Fixture f = fixture(); Statistics stats = reset();
+        Fixture f = fixture(); f.hold.setStatus("Cancelled"); Statistics stats = reset();
         Instant before = Instant.now();
         var result = service.selectShowtime(f.user.getUserId(), null, request(f.movie, f.show), true);
         em.flush();
@@ -57,7 +57,7 @@ class ShowtimeSelectionIntegrationTests {
         assertEquals("IMAX", result.format()); assertEquals("18:00", result.time());
         assertEquals(f.show.getDate().toString(), result.date());
         assertEquals(1, stats.getEntityInsertCount()); assertEquals(0, stats.getEntityUpdateCount());
-        assertTrue(stats.getPrepareStatementCount() <= 3, "Validation + insert + optional generated-version retrieval");
+        assertTrue(stats.getPrepareStatementCount() <= 4, "Validation + other holds + insert + optional generated-version retrieval");
         for (Class<?> type : new Class<?>[]{Movie.class, Room.class, Showtime.class}) {
             assertEquals(0, stats.getEntityStatistics(type.getName()).getLoadCount(), type.getSimpleName());
         }

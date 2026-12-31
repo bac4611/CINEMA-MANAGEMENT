@@ -2338,3 +2338,26 @@ body {
         opacity: 0;
     }
 }
+
+/* Tiền cần xử lý */
+.nav-count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 2px 6px; border-radius: 999px; background: var(--color-danger); color: #1c0a0e; font-weight: 700; text-align: center; box-sizing: border-box; }
+.nav-count[hidden] { display: none; }
+.pay-page { padding: 24px; display: grid; gap: 32px; }
+.pay-page h3 { margin: 0 0 4px; font-family: var(--font-headline); font-size: 1.25rem; }
+.pay-page .pay-hint { margin: 0 0 16px; color: var(--color-neutral-300); font-size: .875rem; line-height: 1.5; }
+.pay-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pay-item { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(240px, 320px); gap: 24px; padding: 18px 20px; border: 1px solid var(--color-neutral-800); border-radius: 8px; background: var(--color-neutral-900); }
+.pay-amount { display: block; font-family: var(--font-headline); font-size: 1.5rem; font-weight: 700; color: var(--color-primary-300); white-space: nowrap; }
+.pay-reason { display: inline-block; margin: 6px 0; padding: 3px 8px; border-radius: 4px; background: rgba(224, 122, 139, .16); color: #f3b3be; font-size: .8125rem; font-weight: 700; }
+.pay-muted { color: var(--color-neutral-300); font-size: .8125rem; }
+.pay-facts { display: grid; align-content: start; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: .875rem; line-height: 1.5; }
+.pay-facts dt { color: var(--color-neutral-300); }
+.pay-facts dd { margin: 0; overflow-wrap: anywhere; }
+.pay-form { display: grid; gap: 8px; align-content: start; }
+.pay-form .btn-primary { justify-content: center; text-align: center; padding: 10px 16px; }
+.pay-form label { font-size: .8125rem; color: var(--color-neutral-300); }
+.pay-form input[type="text"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--color-neutral-500); border-radius: 6px; background: var(--color-neutral-950); color: var(--color-neutral-50); font: inherit; font-size: .875rem; }
+.pay-form input[type="text"]:focus-visible { outline: 2px solid var(--color-primary-300); outline-offset: 1px; }
+.pay-empty { padding: 28px 20px; border: 1px dashed var(--color-neutral-700); border-radius: 8px; color: var(--color-neutral-300); }
+.pay-done .pay-amount { font-size: 1.125rem; color: var(--color-neutral-50); }
+@media (max-width: 1100px) { .pay-item { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

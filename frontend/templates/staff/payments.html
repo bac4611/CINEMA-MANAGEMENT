@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/staff :: layout(~{::title}, 'payments', ~{::main}, ~{::scripts})}">
+<head><title>Tiền cần xử lý</title></head>
+<body>
+<main>
+    <header class="staff-header"><h2>TIỀN CẦN XỬ LÝ</h2></header>
+    <div class="staff-alert staff-alert-success" role="status" th:if="${alertSuccess}" th:text="${alertSuccess}"></div>
+    <div class="staff-alert staff-alert-error" role="alert" th:if="${alertError}" th:text="${alertError}"></div>
+
+    <div class="pay-page">
+        <section>
+            <h3 th:text="|Chưa xử lý (${#lists.size(open)})|">Chưa xử lý</h3>
+            <p class="pay-hint">Tiền đã vào tài khoản nhưng không thành vé. Hãy hoàn tiền hoặc liên hệ khách, rồi ghi lại cách xử lý.</p>
+            <p class="pay-empty" th:if="${#lists.isEmpty(open)}">Không có khoản nào cần xử lý.</p>
+            <ul class="pay-list">
+                <li class="pay-item" th:each="item : ${open}">
+                    <div th:replace="~{:: summary(${item})}"></div>
+                    <dl th:replace="~{:: facts(${item})}"></dl>
+                    <form class="pay-form" th:action="@{/staff/resolve-payment}" method="post">
+                        <input type="hidden" name="id" th:value="${item.unmatchedPaymentId}">
+                        <label th:for="|note-${item.unmatchedPaymentId}|">Cách xử lý</label>
+                        <input type="text" name="note" th:id="|note-${item.unmatchedPaymentId}|" maxlength="300" required
+                               placeholder="Ví dụ: đã hoàn tiền, mã GD 123">
+                        <button class="btn-primary" type="submit">Đánh dấu đã xử lý</button>
+                    </form>
+                </li>
+            </ul>
+        </section>
+
+        <section th:unless="${#lists.isEmpty(resolved)}">
+            <h3>Đã xử lý gần đây</h3>
+            <p class="pay-hint">20 khoản mới nhất.</p>
+            <ul class="pay-list pay-done">
+                <li class="pay-item" th:each="item : ${resolved}">
+                    <div th:replace="~{:: summary(${item})}"></div>
+                    <dl th:replace="~{:: facts(${item})}"></dl>
+                    <div>
+                        <div th:text="${item.resolutionNote}">Đã hoàn tiền</div>
+                        <div class="pay-muted" th:text="|${item.resolvedBy.fullName}, ${#temporals.format(item.resolvedAtUtc, 'HH:mm dd/MM/yyyy')}|"></div>
+                    </div>
+                </li>
+            </ul>
+        </section>
+    </div>
+</main>
+
+<th:block th:remove="all">
+    <div th:fragment="summary(item)">
+        <strong class="pay-amount" th:text="|${#numbers.formatDecimal(item.amount, 0, 'POINT', 0, 'COMMA')} ₫|">0 ₫</strong>
+        <span class="pay-reason" th:text="${item.reason.label}">Sai số tiền</span>
+        <div class="pay-muted" th:text="${#temporals.format(item.receivedAtUtc, 'HH:mm dd/MM/yyyy')}"></div>
+    </div>
+    <dl class="pay-facts" th:fragment="facts(item)" th:with="order=${item.paymentIntent}">
+        <th:block th:if="${order != null}">
+            <dt>Khách</dt><dd th:text="|${order.user.fullName}, ${order.user.phoneNumber ?: 'chưa có số điện thoại'}, ${order.user.email}|"></dd>
+            <dt>Đơn</dt><dd th:text="|${order.movie.title}, ghế ${order.selectedSeatCodes}|"></dd>
+            <dt>Cần trả</dt><dd th:text="|${#numbers.formatDecimal(order.expectedAmount, 0, 'POINT', 0, 'COMMA')} ₫|"></dd>
+        </th:block>
+        <dt>Nội dung</dt><dd th:text="${#strings.isEmpty(item.transferContent) ? 'Không có' : item.transferContent}"></dd>
+        <dt>Mã GD</dt><dd th:text="${item.bankReferenceCode ?: item.sePayTransactionId}"></dd>
+    </dl>
+</th:block>
+<th:block th:fragment="scripts"></th:block>
+</body>
+</html>

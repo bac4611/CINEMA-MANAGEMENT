@@ -55,8 +55,7 @@ public class BookingController {
         var result = bookings.prepareShowtime(userId, movieId, currentHoldId(request));
         if (result.status() == BookingService.Status.NOT_FOUND) throw notFound();
         if (result.status() == BookingService.Status.PAYMENT_PENDING) {
-            request.getSession().setAttribute("PaymentReference", result.paymentReference());
-            return "redirect:/booking/payment";
+            return resumePayment(result.holdId(), result.paymentReference(), result.message(), request, flash);
         }
         request.getSession().setAttribute(HOLD_ID, result.holdId().toString());
         model.addAttribute("booking", result.model());
@@ -300,8 +299,7 @@ public class BookingController {
         if (userId == null) return requireLogin(flash);
         var result = bookings.selectShowtime(userId, currentHoldId(request), form, requireFuture);
         if (result.status() == BookingService.Status.PAYMENT_PENDING) {
-            request.getSession().setAttribute("PaymentReference", result.paymentReference());
-            return "redirect:/booking/payment";
+            return resumePayment(result.holdId(), result.paymentReference(), result.message(), request, flash);
         }
         if (result.status() != BookingService.Status.SUCCESS) {
             flash.addFlashAttribute("alertError", result.message());
@@ -319,6 +317,15 @@ public class BookingController {
         request.getSession().removeAttribute("SelectedSeats");
         request.getSession().removeAttribute("SelectedConcessions");
         return "redirect:/booking/select-seats";
+    }
+
+    /** The hold may come from another browser of this customer; keeping its id here lets them cancel it from this one. */
+    private String resumePayment(UUID holdId, String paymentReference, String message,
+                                 HttpServletRequest request, RedirectAttributes flash) {
+        request.getSession().setAttribute(HOLD_ID, holdId.toString());
+        request.getSession().setAttribute("PaymentReference", paymentReference);
+        if (message != null) flash.addFlashAttribute("paymentError", message);
+        return "redirect:/booking/payment";
     }
 
     private String requireLogin(RedirectAttributes flash) {

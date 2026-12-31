@@ -2,6 +2,7 @@ package com.cinema.management.service.booking;
 
 import com.cinema.management.service.cache.theater.SeatLayoutCache;
 import com.cinema.management.service.cache.theater.ShowtimeCache;
+import com.cinema.management.service.payment.UnmatchedPaymentService;
 
 import com.cinema.management.model.dto.request.ConcessionRequest;
 import com.cinema.management.model.dto.request.SePayWebhookRequest;
@@ -50,6 +51,8 @@ import java.util.stream.IntStream;
 public class DefaultBookingService implements BookingService {
     private static final Duration HOLD_DURATION = Duration.ofMinutes(10);
     private static final int MAXIMUM_SEATS = 5;
+    private static final String OTHER_PAYMENT_MESSAGE =
+            "Bạn còn một đơn chưa thanh toán. Hãy thanh toán hoặc hủy đơn này trước khi đặt vé khác.";
     private static final int MAXIMUM_COMBO_QUANTITY = 10;
     private static final Set<String> ACTIVE_HOLD_STATUSES = Set.of("Pending", "PaymentPending", "Processing");
     private static final Pattern PAYMENT_REFERENCE = Pattern.compile(
@@ -76,6 +79,7 @@ public class DefaultBookingService implements BookingService {
     private final SeatLayoutCache seatLayouts;
     private final ShowtimeCache scheduleCache;
     private final EntityManager entities;
+    private final UnmatchedPaymentService unmatchedPayments;
 
     public DefaultBookingService(UserRepository users, MovieRepository movies,
                                  MovieCastRepository movieCasts, MovieDirectorRepository movieDirectors,
@@ -88,7 +92,7 @@ public class DefaultBookingService implements BookingService {
                                  PaymentMethodRepository paymentMethods, PaymentRepository payments,
                                  ObjectMapper json, Environment environment,
                                  SeatLayoutCache seatLayouts, ShowtimeCache scheduleCache,
-                                 EntityManager entities) {
+                                 EntityManager entities, UnmatchedPaymentService unmatchedPayments) {
         this.users = users;
         this.movies = movies;
         this.movieCasts = movieCasts;
@@ -110,6 +114,7 @@ public class DefaultBookingService implements BookingService {
         this.seatLayouts = seatLayouts;
         this.scheduleCache = scheduleCache;
         this.entities = entities;
+        this.unmatchedPayments = unmatchedPayments;
     }
 
     @Override
@@ -194,6 +199,11 @@ public class DefaultBookingService implements BookingService {
             current = null;
         }
         if (current == null) {
+            BookingHold paying = releaseOtherHolds(userId);
+            if (paying != null) {
+                return new ShowtimePageResult(Status.PAYMENT_PENDING, null, paying.getBookingHoldId(),
+                        findPendingPaymentReference(paying.getBookingHoldId(), userId).orElseThrow(), OTHER_PAYMENT_MESSAGE);
+            }
             current = createHold(userId, movie);
         }
         BookingViewModel model = movieView(movie);
@@ -239,6 +249,12 @@ public class DefaultBookingService implements BookingService {
             hold = null;
         }
         if (hold == null) {
+            BookingHold paying = releaseOtherHolds(userId);
+            if (paying != null) {
+                return new ShowtimeSelectionResult(Status.PAYMENT_PENDING, paying.getBookingHoldId(), request.getMovieId(),
+                        request.getShowtimeId(), null, null, null,
+                        findPendingPaymentReference(paying.getBookingHoldId(), userId).orElseThrow(), OTHER_PAYMENT_MESSAGE);
+            }
             hold = createHold(userId, movies.getReferenceById(showtime.movieId()),
                     showtimes.getReferenceById(showtime.showtimeId()));
         } else if (hold.getShowtime() != null && hold.getShowtime().getShowtimeId().equals(showtime.showtimeId())) {
@@ -546,8 +562,11 @@ public class DefaultBookingService implements BookingService {
         }
         String reference = extractPaymentReference(request.getCode(), request.getContent(), request.getDescription());
         PaymentIntent intent = reference == null ? null : paymentIntents.findByPaymentReferenceForUpdate(reference).orElse(null);
+        if (request.getTransferAmount() == null) {
+            return new WebhookResult(Status.INVALID, "Missing transfer amount");
+        }
         if (intent == null) {
-            return new WebhookResult(Status.NOT_FOUND, "Payment reference not found");
+            return keepForStaff(request, null, UnmatchedPayment.Reason.NO_CODE);
         }
         if (Objects.equals(intent.getSePayTransactionId(), request.getId()) && "Success".equals(intent.getStatus())) {
             return new WebhookResult(Status.SUCCESS, null);
@@ -555,13 +574,25 @@ public class DefaultBookingService implements BookingService {
         if (paymentIntents.existsBySePayTransactionIdAndPaymentIntentIdNot(request.getId(), intent.getPaymentIntentId())) {
             return new WebhookResult(Status.SUCCESS, null);
         }
-        if (request.getTransferAmount() == null
-                || normalizeVnd(request.getTransferAmount()).compareTo(normalizeVnd(intent.getExpectedAmount())) != 0) {
-            return new WebhookResult(Status.INVALID, "Transfer amount does not match expected amount");
+        if ("Success".equals(intent.getStatus())) {
+            return keepForStaff(request, intent, UnmatchedPayment.Reason.DUPLICATE);
+        }
+        if (normalizeVnd(request.getTransferAmount()).compareTo(normalizeVnd(intent.getExpectedAmount())) != 0) {
+            return keepForStaff(request, intent, UnmatchedPayment.Reason.WRONG_AMOUNT);
         }
         PaymentCompletionResult result = completePayment(intent, "SePay", request.getId(),
                 request.getReferenceCode(), request.getContent(), rawPayload);
-        return new WebhookResult(result.status(), result.message());
+        return switch (result.status()) {
+            case SUCCESS -> new WebhookResult(Status.SUCCESS, null);
+            case EXPIRED -> keepForStaff(request, intent, UnmatchedPayment.Reason.LATE);
+            default -> keepForStaff(request, intent, UnmatchedPayment.Reason.NOT_BOOKED);
+        };
+    }
+
+    /** The money has arrived, so SePay is told it was received; repeating the notification would not help. */
+    private WebhookResult keepForStaff(SePayWebhookRequest request, PaymentIntent intent, UnmatchedPayment.Reason reason) {
+        unmatchedPayments.record(request, intent, reason);
+        return new WebhookResult(Status.SUCCESS, null);
     }
 
     @Override
@@ -797,6 +828,19 @@ public class DefaultBookingService implements BookingService {
         }
         if (delete) comboHolds.deleteByBookingHoldId(holdId);
         else comboHolds.deleteByBookingHoldId(holdId);
+    }
+
+    /**
+     * A customer holds seats for one booking at a time, however many browsers they use. Gives back what their other
+     * holds have, except one that is being paid: money may already be on its way, so that hold is returned instead.
+     */
+    private BookingHold releaseOtherHolds(int userId) {
+        List<BookingHold> others = holds.findActiveByUserIdForUpdate(userId, Instant.now());
+        for (BookingHold other : others) {
+            if ("PaymentPending".equals(other.getStatus())) return other;
+        }
+        others.forEach(other -> releaseHold(other, "Cancelled"));
+        return null;
     }
 
     private BookingHold createHold(int userId, Movie movie) {
