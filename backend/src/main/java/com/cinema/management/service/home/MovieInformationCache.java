@@ -5,6 +5,7 @@ import com.cinema.management.model.entity.movie.MovieGenre;
 import com.cinema.management.repository.movie.MovieCastRepository;
 import com.cinema.management.repository.movie.MovieDirectorRepository;
 import com.cinema.management.repository.movie.MovieRepository;
+import com.cinema.management.service.cache.CacheRefresher;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,8 +29,14 @@ public class MovieInformationCache {
     @Autowired
     public MovieInformationCache(MovieRepository movies, MovieDirectorRepository directors,
                                  MovieCastRepository casts,
-                                 @Value("${cinema.cache.movie-information.spec:maximumSize=1000,expireAfterWrite=15m}") String spec) {
-        this(movies, directors, casts, Caffeine.from(spec).build());
+                                 CacheRefresher refresher,
+                                 @Value("${cinema.cache.movie-information.spec:maximumSize=1000,refreshAfterWrite=15m,expireAfterWrite=45m}") String spec) {
+        this.movies = movies;
+        this.directors = directors;
+        this.casts = casts;
+        // The loader only runs for background refreshes; get() loads a missing movie in the caller's transaction.
+        this.cache = Caffeine.from(spec).executor(refresher)
+                .build(movieId -> refresher.read(() -> load(movieId)));
     }
 
     MovieInformationCache(MovieRepository movies, MovieDirectorRepository directors,

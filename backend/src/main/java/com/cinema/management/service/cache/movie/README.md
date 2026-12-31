@@ -12,7 +12,7 @@ ba truy vấn cho mỗi danh sách tối đa 1.000 phim; danh sách lớn hơn c
 cho thể loại và điểm đánh giá. TTL mặc định 3 phút.
 
 Khi Redis lỗi, đọc từ database. Invalidation lỗi được ghi log và dữ liệu cũ
-có thể tồn tại đến hết TTL. Khóa Java chỉ gom cache miss trong cùng instance;
+có thể còn được trả thêm một lần sau TTL. `PublicReadCache` chỉ gom cache miss trong cùng instance;
 không cung cấp distributed lock hay đảm bảo nhất quán tuyệt đối giữa các instance.
 
 Kế hoạch mở rộng sau này:
@@ -27,4 +27,4 @@ Hai class chi tiết phim hiện vẫn nằm trong `service/home`. Khi chuyển 
 của các service sử dụng và di chuyển/cập nhật các bài test liên quan cùng lúc.
 
 Cache danh sách đã bỏ qua cache trong transaction ghi để không phát tán dữ liệu
-chưa commit. Cache chi tiết phim hiện vẫn dùng Caffeine với TTL 15 phút.
+chưa commit. Cache chi tiết phim hiện vẫn dùng Caffeine, nạp lại ngầm sau 15 phút.

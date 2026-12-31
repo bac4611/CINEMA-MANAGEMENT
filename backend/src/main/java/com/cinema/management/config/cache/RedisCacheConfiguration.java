@@ -1,5 +1,7 @@
 package com.cinema.management.config.cache;
 
+import com.cinema.management.service.cache.CacheRefresher;
+import com.cinema.management.service.cache.RefreshingStore;
 import com.cinema.management.service.cache.movie.MovieCatalogCache.CatalogSnapshot;
 import com.cinema.management.service.cache.movie.MovieReviewCache.ReviewSnapshot;
 import com.cinema.management.service.cache.chatbot.ChatbotDataCache.MetadataSnapshot;
@@ -23,9 +25,17 @@ import org.springframework.data.redis.serializer.RedisSerializationContext.Seria
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
+import java.util.Collection;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration(proxyBeanMethods = false)
 public class RedisCacheConfiguration {
+    private final CacheRefresher refresher;
+
+    public RedisCacheConfiguration(CacheRefresher refresher) {
+        this.refresher = refresher;
+    }
+
     @Bean("movieCatalogStore")
     public Cache movieCatalogStore(RedisConnectionFactory connectionFactory, ObjectMapper json,
             @Value("${cinema.cache.catalog.enabled:true}") boolean enabled,
@@ -103,7 +113,8 @@ public class RedisCacheConfiguration {
         }
         var serializer = new JacksonJsonRedisSerializer<>(json, type);
         var configuration = org.springframework.data.redis.cache.RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(ttl)
+                // Kept longer than its lifetime: shown while a newer value is loaded in the background.
+                .entryTtl(ttl.plus(refresher.staleFor()))
                 .disableCachingNullValues()
                 .prefixCacheNameWith(prefix)
                 .serializeValuesWith(SerializationPair.fromSerializer(serializer));
@@ -112,6 +123,13 @@ public class RedisCacheConfiguration {
         // and Redis failures are observable by the database fallback/error handling.
         var writer = RedisCacheWriter.create(connectionFactory, options -> options.immediateWrites()
                 .batchStrategy(BatchStrategies.scan(1000)));
-        return RedisCacheManager.builder(writer).cacheDefaults(configuration).build();
+        var redis = RedisCacheManager.builder(writer).cacheDefaults(configuration).build();
+        var stores = new ConcurrentHashMap<String, Cache>();
+        return new CacheManager() {
+            @Override public Cache getCache(String cache) {
+                return stores.computeIfAbsent(cache, id -> new RefreshingStore(redis.getCache(id), ttl, refresher));
+            }
+            @Override public Collection<String> getCacheNames() { return redis.getCacheNames(); }
+        };
     }
 }

@@ -1,5 +1,7 @@
 package com.cinema.management.service.home;
 
+import com.cinema.management.service.cache.CacheRefresher;
+import org.springframework.transaction.PlatformTransactionManager;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.repository.movie.MovieCastRepository;
 import com.cinema.management.repository.movie.MovieDirectorRepository;
@@ -94,6 +96,33 @@ class MovieInformationCacheTests {
         verify(movies).findDetailsById(1);
         verify(directors).findPersonNamesByMovieId(1);
         verify(casts).findPersonNamesByMovieId(1);
+    }
+
+    @Test
+    void metadataDueForRefreshIsShownAtOnceAndReloadedInTheBackground() throws Exception {
+        var refresher = new CacheRefresher(mock(PlatformTransactionManager.class), Duration.ZERO);
+        try {
+            var refreshing = new MovieInformationCache(movies, directors, casts, refresher,
+                    "maximumSize=10,refreshAfterWrite=1s,expireAfterWrite=1h");
+            Movie movie = movie(1);
+            when(movies.findDetailsById(1)).thenReturn(Optional.of(movie));
+            assertEquals("Original", refreshing.get(1).orElseThrow().title());
+            var release = new CountDownLatch(1);
+            movie.setTitle("Changed");
+            when(movies.findDetailsById(1)).thenAnswer(slow -> {
+                assertTrue(release.await(5, TimeUnit.SECONDS));
+                return Optional.of(movie);
+            });
+            Thread.sleep(1100);
+            assertEquals("Original", refreshing.get(1).orElseThrow().title(), "Shown while the reload is still running");
+            release.countDown();
+            for (int i = 0; i < 250 && refreshing.get(1).orElseThrow().title().equals("Original"); i++) Thread.sleep(20);
+            assertEquals("Changed", refreshing.get(1).orElseThrow().title());
+            when(movies.findDetailsById(2)).thenReturn(Optional.empty());
+            assertTrue(refreshing.get(2).isEmpty());
+        } finally {
+            refresher.destroy();
+        }
     }
 
     private Movie movie(int id) {

@@ -126,7 +126,7 @@ class MovieReviewRedisIntegrationTests {
         }
         String key = "cinema:review-test:v1:movie-reviews:" + movieId + "::page:10:1";
         Long ttl = strings.getExpire(key, TimeUnit.SECONDS);
-        assertNotNull(ttl); assertTrue(ttl > 0 && ttl <= 60);
+        assertNotNull(ttl); assertTrue(ttl > 1800 && ttl <= 1860, "Kept 30 minutes longer for background refreshes");
         String payload = strings.opsForValue().get(key);
         assertNotNull(payload); assertFalse(payload.contains("@example.com"));
         assertFalse(payload.contains("userId")); assertFalse(payload.contains("password"));
@@ -192,7 +192,7 @@ class MovieReviewRedisIntegrationTests {
         });
         assertEquals(1, reviews.getReviews(otherId, 1).totalRatings());
         assertEquals(new BigDecimal("0.00"), reviews.getReviews(otherId, 1).averageRating());
-        var shortManager = new RedisCacheConfiguration().movieReviewCacheManager(redis, json, true,
+        var shortManager = new RedisCacheConfiguration(new com.cinema.management.service.cache.CacheRefresher(transactions, Duration.ZERO)).movieReviewCacheManager(redis, json, true,
                 Duration.ofSeconds(1), "cinema:review-expiry:v1:");
         var expiring = shortManager.getCache("movie-reviews:" + movieId);
         expiring.put("summary", new MovieReviewCache.ReviewSnapshot(List.of(), BigDecimal.ZERO, 0));

@@ -135,6 +135,11 @@ public class BookingController {
         if (result.status() == BookingService.Status.SUCCESS) {
             return ResponseEntity.ok(Map.of("quantity", result.quantity(), "stockQuantity", result.stockQuantity()));
         }
+        if (result.status() == BookingService.Status.CONFLICT) {
+            // Lets the page show what is really left.
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", result.message(),
+                    "quantity", result.quantity(), "stockQuantity", result.stockQuantity()));
+        }
         return response(result.status(), result.message());
     }
 

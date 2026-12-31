@@ -15,6 +15,10 @@ Các bean bổ sung:
 - `chatbotMoviesStore`: metadata phim/thể loại phục vụ gợi ý, TTL mặc định 5 phút.
 - `chatbotShowtimesStore`: timeline lịch chiếu phục vụ gợi ý, TTL mặc định 60 giây.
 
+Hết TTL, giá trị cũ vẫn được trả ngay trong tối đa `cinema.cache.stale-for`
+(mặc định 30 phút) trong lúc một luồng nền nạp giá trị mới, nên Redis giữ key trong
+TTL + stale-for. Đặt `0s` để tắt. Thay đổi lưu qua ứng dụng vẫn xóa cache ngay sau commit.
+
 Giá trị từng cache có kiểu snapshot JSON cụ thể. Redis ghi/xóa đồng bộ;
 xóa nhiều key dùng SCAN theo prefix của cache, không dùng FLUSHDB.
 Chi tiết: [cache layout và lịch chiếu](../../../../../../../../../docs/architecture/theater-cache.md).
@@ -25,7 +29,7 @@ Thiết lập hiện tại:
 - Prefix theo môi trường, có phiên bản payload `v1`.
 - Không cache null; có cache danh sách rỗng.
 - `cinema.cache.catalog.enabled=false` chuyển sang NoOpCache, không gọi Redis.
-- Cache chi tiết phim `MovieInformationCache` hiện vẫn dùng Caffeine.
+- Cache chi tiết phim `MovieInformationCache` hiện vẫn dùng Caffeine: nạp lại ngầm sau 15 phút, bỏ sau 45 phút.
 
 Thông tin kết nối được khai báo trong `src/main/resources/application*.properties`
 và lấy giá trị từ biến môi trường. Không lưu mật khẩu tại đây.

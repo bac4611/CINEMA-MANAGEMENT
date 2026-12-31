@@ -80,6 +80,30 @@ class BookingFlowQueryTests {
     }
 
     @Test
+    void severalPortionsOfAComboAreHeldInOneChangeWithinStockAndLimit() {
+        UUID hold = hold(customer, 600), other = hold(user("other@example.com"), 600);
+        int combo = combos.getFirst().getComboId();
+        assertCombo(service.updateCombo(hold, combo, 4), Status.SUCCESS, 4, 10);
+        assertCombo(service.updateCombo(hold, combo, 7), Status.INVALID, 4, 10);
+        assertCombo(service.updateCombo(hold, combo, 0), Status.INVALID, 0, 0);
+        assertCombo(service.updateCombo(hold, combo, Integer.MIN_VALUE), Status.INVALID, 0, 0);
+        assertCombo(service.updateCombo(other, combo, 5), Status.SUCCESS, 5, 6);
+        var refused = service.updateCombo(other, combo, 2);
+        assertCombo(refused, Status.CONFLICT, 5, 6);
+        assertEquals("Combo chỉ còn 6 phần.", refused.message());
+        assertCombo(service.updateCombo(hold, combo, -3), Status.SUCCESS, 1, 5);
+        assertCombo(service.updateCombo(hold, combo, -10), Status.SUCCESS, 0, 5);
+        em.flush(); em.clear();
+        assertEquals(5, em.find(Combo.class, combo).getReservedQuantity());
+        assertEquals(10, em.find(Combo.class, combo).getQuantity());
+    }
+
+    private void assertCombo(BookingService.ComboHoldResult result, Status status, int quantity, int stock) {
+        em.flush();
+        assertEquals(List.of(status, quantity, stock), List.of(result.status(), result.quantity(), result.stockQuantity()));
+    }
+
+    @Test
     void choosingASeatNeedsFourStatementsAndKeepsThePriceOfItsType() {
         UUID hold = hold(customer, 600);
         reset();

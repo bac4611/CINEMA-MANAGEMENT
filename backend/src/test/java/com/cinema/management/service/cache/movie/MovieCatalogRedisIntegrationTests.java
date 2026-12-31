@@ -107,7 +107,7 @@ class MovieCatalogRedisIntegrationTests {
         }
         Long ttl = strings.getExpire("cinema:integration-test:v1:movie-catalog::all", TimeUnit.SECONDS);
         assertNotNull(ttl);
-        assertTrue(ttl > 0 && ttl <= 180);
+        assertTrue(ttl > 1800 && ttl <= 1980, "Kept 30 minutes longer for background refreshes");
     }
 
     @Test
@@ -163,7 +163,7 @@ class MovieCatalogRedisIntegrationTests {
 
     @Test
     void redisExpiresEntriesAndCorruptPayloadFallsBackToDatabase() throws Exception {
-        var expiring = new RedisCacheConfiguration().movieCatalogStore(redis, json, true,
+        var expiring = new RedisCacheConfiguration(new com.cinema.management.service.cache.CacheRefresher(transactions, Duration.ZERO)).movieCatalogStore(redis, json, true,
                 Duration.ofSeconds(1), "cinema:integration-expiry:v1:");
         expiring.put("all", new MovieCatalogCache.CatalogSnapshot(catalog.getCards()));
         assertNotNull(expiring.get("all"));

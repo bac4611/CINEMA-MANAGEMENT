@@ -16,7 +16,6 @@ import com.cinema.management.service.authentication.JwtTokenResult;
 import com.cinema.management.service.authentication.JwtTokenService;
 import com.cinema.management.service.authentication.PasswordResetService;
 import com.cinema.management.service.email.EmailVerificationService;
-import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
@@ -244,23 +243,9 @@ public class DefaultAccountService implements AccountService {
     @Override
     @Transactional(readOnly = true)
     public Optional<AccountProfile> loadProfile(int userId) {
-        return users.findById(userId).map(user -> {
-            var confirmedBookings = bookings.findByUserUserIdAndStatusOrderByBookingDateDesc(userId, "Confirmed");
-            // Initialize each collection separately to avoid joining multiple Hibernate bags.
-            confirmedBookings.forEach(booking -> {
-                booking.getTickets().forEach(ticket -> {
-                    Hibernate.initialize(ticket.getSeat());
-                    if (ticket.getShowtime() != null) {
-                        Hibernate.initialize(ticket.getShowtime());
-                        Hibernate.initialize(ticket.getShowtime().getMovie());
-                        Hibernate.initialize(ticket.getShowtime().getRoom());
-                    }
-                });
-                booking.getPayments().forEach(payment -> Hibernate.initialize(payment.getPaymentMethod()));
-            });
-            return new AccountProfile(user.getUserId(), user.getFullName(), user.getEmail(),
-                    user.getPhoneNumber(), user.getDateOfBirth(), confirmedBookings);
-        });
+        return users.findById(userId).map(user -> new AccountProfile(user.getUserId(), user.getFullName(),
+                user.getEmail(), user.getPhoneNumber(), user.getDateOfBirth(),
+                bookings.findHistory(userId, "Confirmed")));
     }
 
     @Override

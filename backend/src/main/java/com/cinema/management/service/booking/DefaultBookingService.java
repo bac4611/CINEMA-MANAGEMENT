@@ -399,7 +399,7 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public ComboHoldResult updateCombo(UUID holdId, int comboId, int change) {
-        if (change != 1 && change != -1) {
+        if (change == 0 || change < -MAXIMUM_COMBO_QUANTITY || change > MAXIMUM_COMBO_QUANTITY) {
             return new ComboHoldResult(Status.INVALID, 0, 0, "Thay đổi không hợp lệ.");
         }
         BookingHold hold = mutableHoldForUpdate(holdId);
@@ -413,32 +413,34 @@ public class DefaultBookingService implements BookingService {
         BookingComboHold.Key key = new BookingComboHold.Key(holdId, comboId);
         BookingComboHold selected = comboHolds.findById(key).orElse(null);
         int quantity = selected == null ? 0 : selected.getQuantity();
-        if (change == 1) {
-            if (quantity >= MAXIMUM_COMBO_QUANTITY) {
+        if (change > 0) {
+            if (quantity + change > MAXIMUM_COMBO_QUANTITY) {
                 return new ComboHoldResult(Status.INVALID, quantity,
                         availableComboStock(combo, quantity), "Mỗi combo chỉ được chọn tối đa 10.");
             }
-            if (combo.getQuantity() - combo.getReservedQuantity() < 1) {
-                return new ComboHoldResult(Status.CONFLICT, quantity,
-                        availableComboStock(combo, quantity), "Combo đã hết hàng.");
+            int stock = availableComboStock(combo, quantity);
+            if (quantity + change > stock) {
+                return new ComboHoldResult(Status.CONFLICT, quantity, stock,
+                        stock > 0 ? "Combo chỉ còn " + stock + " phần." : "Combo đã hết hàng.");
             }
-            combo.setReservedQuantity(combo.getReservedQuantity() + 1);
+            combo.setReservedQuantity(combo.getReservedQuantity() + change);
             if (selected == null) {
                 selected = new BookingComboHold();
                 selected.setBookingHoldId(holdId);
                 selected.setComboId(comboId);
                 selected.setUnitPrice(combo.getComboPrice());
-                selected.setQuantity(1);
+                selected.setQuantity(change);
                 entities.persist(selected);
             } else {
-                selected.setQuantity(quantity + 1);
+                selected.setQuantity(quantity + change);
             }
         } else if (selected != null && quantity > 0) {
-            if (combo.getReservedQuantity() < 1) {
+            int returned = Math.min(-change, quantity);
+            if (combo.getReservedQuantity() < returned) {
                 throw new IllegalStateException("ReservedQuantity của combo không hợp lệ.");
             }
-            combo.setReservedQuantity(combo.getReservedQuantity() - 1);
-            selected.setQuantity(quantity - 1);
+            combo.setReservedQuantity(combo.getReservedQuantity() - returned);
+            selected.setQuantity(quantity - returned);
             if (selected.getQuantity() == 0) {
                 comboHolds.delete(selected);
             } else {

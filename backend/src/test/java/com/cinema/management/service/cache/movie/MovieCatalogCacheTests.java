@@ -91,7 +91,7 @@ class MovieCatalogCacheTests {
         var fallback = new MovieCatalogCache(movies, genres, reviews, broken);
         assertEquals("Available", fallback.getCards().getFirst().title());
         verify(broken).get("all", CatalogSnapshot.class);
-        verifyNoMoreInteractions(broken);
+        verify(broken, never()).put(any(), any());
     }
 
     @Test

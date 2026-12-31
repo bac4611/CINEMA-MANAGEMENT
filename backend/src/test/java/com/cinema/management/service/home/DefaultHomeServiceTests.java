@@ -39,7 +39,7 @@ class DefaultHomeServiceTests {
         service = new DefaultHomeService(movies,
                 new com.cinema.management.service.cache.movie.MovieCatalogCache(movies, genres, reviews,
                         new org.springframework.cache.support.NoOpCache("movie-catalog")),
-                new MovieInformationCache(movies, directors, casts, "maximumSize=1000,expireAfterWrite=15m"),
+                new MovieInformationCache(movies, directors, casts, com.github.benmanes.caffeine.cache.Caffeine.newBuilder().build()),
                 reviews, users, new com.cinema.management.service.cache.theater.ShowtimeCache(showtimes, null, null,
                         new org.springframework.cache.support.NoOpCache("booking-schedule"),
                         new org.springframework.cache.support.NoOpCache("movie-schedule"),

@@ -173,7 +173,7 @@ class ChatbotRedisIntegrationTests {
 
     @Test
     void typedJsonSnapshotsReallyExpireWithIndependentTtls() throws Exception {
-        var config = new RedisCacheConfiguration();
+        var config = new RedisCacheConfiguration(new com.cinema.management.service.cache.CacheRefresher(transactions, Duration.ZERO));
         var shortMovies = config.chatbotMoviesStore(redis, json, true, Duration.ofSeconds(1), "cinema:chatbot-expiry:v1:");
         var shortTimes = config.chatbotShowtimesStore(redis, json, true, Duration.ofSeconds(1), "cinema:chatbot-expiry:v1:");
         var sourceMovies = new ChatbotDataCache.MetadataSnapshot(data.getMovies());
@@ -213,6 +213,6 @@ class ChatbotRedisIntegrationTests {
     private Statistics stats() { var stats = emf.unwrap(SessionFactory.class).getStatistics(); stats.clear(); return stats; }
     private void assertTtl(String suffix, int max) {
         Long ttl = strings.getExpire("cinema:chatbot-test:v1:" + suffix, TimeUnit.SECONDS);
-        assertNotNull(ttl); assertTrue(ttl > 0 && ttl <= max);
+        assertNotNull(ttl); assertTrue(ttl > 1800 && ttl <= max + 1800, "Kept 30 minutes longer for background refreshes");
     }
 }

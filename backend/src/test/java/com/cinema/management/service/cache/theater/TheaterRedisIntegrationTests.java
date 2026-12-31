@@ -213,7 +213,7 @@ class TheaterRedisIntegrationTests {
 
     @Test
     void everySnapshotRoundTripsThroughRedisAndLayoutReallyExpires() throws Exception {
-        var shortStore = new RedisCacheConfiguration().seatLayoutStore(redis, json, true,
+        var shortStore = new RedisCacheConfiguration(new com.cinema.management.service.cache.CacheRefresher(transactions, Duration.ZERO)).seatLayoutStore(redis, json, true,
                 Duration.ofSeconds(1), "cinema:theater-expiry:v1:");
         shortStore.put(roomId, new SeatLayoutCache.LayoutSnapshot(layouts.getLayout(roomId)));
         assertNotNull(shortStore.get(roomId));
@@ -252,7 +252,7 @@ class TheaterRedisIntegrationTests {
     }
     private void assertTtl(String suffix, int max) {
         Long ttl = strings.getExpire("cinema:theater-test:v1:" + suffix, TimeUnit.SECONDS);
-        assertNotNull(ttl); assertTrue(ttl > 0 && ttl <= max);
+        assertNotNull(ttl); assertTrue(ttl > 1800 && ttl <= max + 1800, "Kept 30 minutes longer for background refreshes");
     }
     private SaveScheduleRequest scheduleForm(String time) {
         var item = new SaveScheduleItemRequest(); item.setShowtimeId(showtimeId); item.setMovieId(movieId);

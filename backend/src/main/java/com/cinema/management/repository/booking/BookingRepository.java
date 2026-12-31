@@ -8,7 +8,15 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Integer> {
-    List<Booking> findByUserUserIdAndStatusOrderByBookingDateDesc(Integer userId, String status);
+    /** A customer's bookings with everything the profile page shows, in one query however many there are. */
+    @Query("""
+            select b from Booking b
+            left join fetch b.tickets t left join fetch t.seat
+            left join fetch t.showtime s left join fetch s.movie
+            where b.user.userId = :userId and b.status = :status
+            order by b.bookingDate desc, b.bookingId desc, t.ticketId
+            """)
+    List<Booking> findHistory(@Param("userId") Integer userId, @Param("status") String status);
 
     List<Booking> findByUserUserIdOrderByBookingDateDesc(Integer userId);
     List<Booking> findByStatusOrderByBookingDateDesc(String status);
