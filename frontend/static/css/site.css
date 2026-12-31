@@ -819,3 +819,24 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 .pending-notice__close:hover {background:#ffffff18;}
 .pending-notice button:focus-visible {outline:2px solid #fff;outline-offset:2px;}
 @media(max-width:600px){.pending-notice{left:16px;bottom:96px;grid-template-columns:minmax(0,1fr) 28px;}.pending-notice form{grid-column:1/-1;grid-row:2;}.pending-notice form button{width:100%;}}
+
+/* Announcements */
+.cosmos-bell { position: relative; }
+.cosmos-bell[hidden], .cosmos-bell [hidden] { display: none; }
+.cosmos-bell__button { position: relative; }
+.cosmos-bell__button svg { width: 1.2rem; height: 1.2rem; fill: none; }
+.cosmos-bell__count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #f4bb92; color: #2a180c; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.cosmos-bell__panel { position: absolute; z-index: 1200; top: calc(100% + 14px); right: 0; width: 390px; max-height: min(560px, calc(100dvh - 110px)); overflow-y: auto; border: 1px solid #8b5e3c; border-radius: 12px; background: #211f1e; color: #f4e8df; box-shadow: 0 18px 50px #000a; text-align: left; }
+.cosmos-bell__panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 18px; }
+.cosmos-bell__panel header strong { font-size: 17px; }
+.cosmos-bell__panel header button { min-height: 36px; padding: 0; border: 0; background: transparent; color: #f4bb92; font-size: 13px; }
+.cosmos-bell__panel ul { margin: 0; padding: 0; list-style: none; }
+.cosmos-bell__panel li { position: relative; padding: 15px 18px 15px 38px; border-top: 1px solid rgba(244, 187, 146, .16); overflow-wrap: anywhere; }
+.cosmos-bell__panel li.is-unread::before { content: ""; position: absolute; top: 22px; left: 18px; width: 8px; height: 8px; border-radius: 50%; background: #f4bb92; }
+.cosmos-bell__panel li strong { display: block; color: #fff0e4; font-size: 15px; line-height: 1.45; }
+.cosmos-bell__panel li p { margin: 3px 0 6px; color: #c9b9ae; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+.cosmos-bell__panel li small { color: #a3948a; font-size: 13px; }
+.cosmos-bell__panel li a { color: #f4bb92; }
+@media (max-width: 600px) {
+  .cosmos-bell__panel { position: fixed; top: 88px; left: 12px; right: 12px; width: auto; }
+}

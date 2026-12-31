@@ -34,6 +34,9 @@ public class AuthViewModel {
     @NotBlank(message = "Vui lòng nhập lại mật khẩu")
     private String confirmPassword = "";
 
+    /** Never chosen in advance: advertising needs a consent. */
+    private boolean marketingConsent;
+
     @AssertTrue(message = "Mật khẩu xác nhận không khớp")
     public boolean isPasswordConfirmed() {
         return password != null && password.equals(confirmPassword);

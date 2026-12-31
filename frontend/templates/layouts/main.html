@@ -39,6 +39,7 @@
                     <span class="cosmos-welcome-name"
                           th:text="${session.UserFullName != null ? session.UserFullName : session.UserEmail}">Khách hàng</span>
                 </span>
+                <th:block th:insert="~{fragments/announcements :: bell}"></th:block>
                 <a class="cosmos-profile-button" th:href="@{/account/profile}" aria-label="Trang cá nhân">
                     <span class="cosmos-profile-avatar"
                           th:text="${#strings.substring(session.UserFullName != null ? session.UserFullName : session.UserEmail, 0, 1).toUpperCase()}">C</span>
@@ -49,10 +50,13 @@
                     </button>
                 </form>
             </div>
-            <a th:if="${session.UserEmail == null}" class="cosmos-icon-button cosmos-login-button"
+            <div class="d-flex align-items-center gap-2" th:if="${session.UserEmail == null}">
+            <th:block th:insert="~{fragments/announcements :: bell}"></th:block>
+            <a class="cosmos-icon-button cosmos-login-button"
                th:href="@{/account/login}" aria-label="Đăng nhập">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6 5c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4Z"/></svg>
             </a>
+            </div>
         </div>
     </nav>
 </header>
@@ -78,6 +82,7 @@
 
 <script th:src="@{/vendor/bootstrap/dist/js/bootstrap.bundle.min.js}"></script>
 <script th:src="@{/js/site.js}"></script>
+<script th:src="@{/js/announcements.js}" defer></script>
 <script th:if="${!#strings.isEmpty(turnstileSiteKey)}"
         src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <th:block th:replace="${pageScripts}"></th:block>

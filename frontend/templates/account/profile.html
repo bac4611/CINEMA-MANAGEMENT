@@ -23,6 +23,12 @@
             </dl>
             <button type="button" class="profile-primary-button" data-open-modal="editProfileModal">Chỉnh sửa thông tin</button>
             <button type="button" class="profile-secondary-button" data-open-modal="changeEmailModal">Đổi email</button>
+            <form class="profile-consent" th:if="${marketingConsent != null and session.UserRole == 'KhachHang'}" th:action="@{/account/marketing-consent}" method="post">
+                <strong>Email sự kiện và ưu đãi</strong>
+                <p th:text="${marketingConsent ? 'Bạn đang nhận. Email về vé và tài khoản luôn được gửi.' : 'Bạn chưa nhận. Đồng ý để biết sớm các sự kiện của rạp.'}"></p>
+                <input type="hidden" name="agree" th:value="${!marketingConsent}">
+                <button type="submit" class="profile-secondary-button" th:text="${marketingConsent ? 'Ngừng nhận' : 'Đồng ý nhận'}"></button>
+            </form>
         </aside>
 
         <div class="profile-board">

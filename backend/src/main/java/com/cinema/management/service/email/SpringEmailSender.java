@@ -8,6 +8,7 @@ import org.springframework.mail.javamail.*;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @Service
@@ -21,8 +22,13 @@ public class SpringEmailSender implements EmailSender {
     }
 
     @Override
+    public CompletableFuture<Void> sendHtmlEmail(String recipient, String subject, String htmlBody) {
+        return sendHtmlEmail(recipient, subject, htmlBody, Map.of());
+    }
+
+    @Override
     public CompletableFuture<Void> sendHtmlEmail(
-            String recipient, String subject, String htmlBody) {
+            String recipient, String subject, String htmlBody, Map<String, String> headers) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
             return CompletableFuture.failedFuture(new IllegalStateException(
@@ -40,6 +46,7 @@ public class SpringEmailSender implements EmailSender {
             helper.setText(htmlBody, true);
             // Inline parts must be added after the text, or some clients cannot resolve them.
             if (usesLogo) helper.addInline(EmailTemplate.LOGO_CONTENT_ID, LOGO);
+            for (var header : headers.entrySet()) message.setHeader(header.getKey(), header.getValue());
             mailSender.send(message);
             return CompletableFuture.completedFuture(null);
         } catch (MessagingException exception) {

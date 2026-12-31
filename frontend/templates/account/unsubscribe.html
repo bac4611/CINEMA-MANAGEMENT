@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/main :: layout(~{::title}, ~{::link}, ~{::main}, ~{::script})}">
+<head>
+    <title>Email quảng cáo - COSMOS Cinema</title>
+    <link rel="stylesheet" th:href="@{/css/profile.css}">
+</head>
+<body><main class="cosmos-profile">
+    <section class="profile-card profile-unsubscribe" th:with="finished=${done != null and done}, valid=${token != null}">
+        <h1 th:text="${finished ? 'Đã ngừng gửi' : valid ? 'Ngừng nhận email quảng cáo?' : 'Liên kết không đúng'}"></h1>
+        <p th:if="${finished}">Bạn sẽ không nhận email quảng cáo nào nữa. Chúng tôi vừa gửi một email xác nhận. Email về vé và tài khoản vẫn được gửi.</p>
+        <th:block th:if="${!finished and valid}">
+            <p>Bạn sẽ không nhận email về sự kiện và ưu đãi nữa. Email về vé và tài khoản vẫn được gửi.</p>
+            <form th:action="@{/email/unsubscribe}" method="post">
+                <input type="hidden" name="token" th:value="${token}">
+                <button type="submit" class="profile-primary-button">Ngừng nhận tất cả</button>
+            </form>
+        </th:block>
+        <p th:if="${!finished and !valid}">Liên kết này bị thiếu hoặc đã bị thay đổi. Hãy mở lại liên kết trong email, hoặc đăng nhập và đổi lựa chọn trong <a th:href="@{/account/profile}">Trang cá nhân</a>.</p>
+    </section>
+</main><script></script></body></html>

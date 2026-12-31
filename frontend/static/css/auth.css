@@ -778,3 +778,6 @@
         transition-duration: 0.01ms !important;
     }
 }
+
+.auth-consent { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 18px; color: #d5c3b8; font-size: .9rem; line-height: 1.55; cursor: pointer; }
+.auth-consent input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: #d6a079; }

@@ -7,6 +7,7 @@ import com.cinema.management.model.viewmodel.account.ForgotPasswordViewModel;
 import com.cinema.management.model.viewmodel.account.ResetPasswordViewModel;
 import com.cinema.management.service.account.AccountService;
 import com.cinema.management.service.account.EmailChangeService;
+import com.cinema.management.service.announcement.MarketingConsentService;
 import com.cinema.management.service.authentication.AccountTurnstile;
 import com.cinema.management.service.authentication.UserSignInService;
 import com.cinema.management.service.booking.BookingSession;
@@ -17,6 +18,8 @@ import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.mail.MailException;
@@ -38,21 +41,25 @@ import java.util.function.BiFunction;
 /** MVC endpoints. Business rules, persistence, password hashing and email delivery live in AccountService. */
 @Controller
 public class AccountController {
+    private static final Logger log = LoggerFactory.getLogger(AccountController.class);
     private final AccountService accounts;
     private final UserSignInService signIn;
     private final Validator validator;
     private final AccountTurnstile turnstile;
     private final EmailChangeService emailChange;
+    private final MarketingConsentService consents;
     private final String publicUrl;
 
     public AccountController(AccountService accounts, UserSignInService signIn, Validator validator,
                              AccountTurnstile turnstile, EmailChangeService emailChange,
+                             MarketingConsentService consents,
                              @Value("${cinema.public-base-url:http://localhost:8080}") String publicUrl) {
         this.accounts = accounts;
         this.signIn = signIn;
         this.validator = validator;
         this.turnstile = turnstile;
         this.emailChange = emailChange;
+        this.consents = consents;
         this.publicUrl = publicUrl;
     }
 
@@ -167,6 +174,15 @@ public class AccountController {
             return "account/register";
         }
         var result = accounts.register(form, emailLink(publicUrl, "confirm-email"));
+        if (form.isMarketingConsent() && (result.status() == AccountService.RegistrationStatus.CREATED
+                || result.status() == AccountService.RegistrationStatus.VERIFICATION_EMAIL_FAILED)) {
+            try {
+                consents.agree(result.email());
+            } catch (RuntimeException exception) {
+                // The account exists already; the customer can still agree on the profile page.
+                log.warn("Could not save the consent of a new customer ({})", exception.getClass().getSimpleName());
+            }
+        }
         if (accounts.isDevelopment() && result.status() == AccountService.RegistrationStatus.CREATED) {
             flash.addFlashAttribute("alertSuccess",
                     "Đăng ký thành công. Tài khoản dev đã được xác minh tự động, bạn có thể đăng nhập ngay.");
@@ -308,7 +324,13 @@ public class AccountController {
         form.setDateOfBirth(profile.dateOfBirth());
         model.addAttribute("profile", form);
         model.addAttribute("user", profile);
+        addConsent(userId, model);
         return "account/profile";
+    }
+
+    /** Null hides the choice: only customers can receive advertising, and only once its table exists. */
+    private void addConsent(int userId, Model model) {
+        if (consents.isAvailable()) model.addAttribute("marketingConsent", consents.hasConsented(userId));
     }
 
     @PostMapping({"/account/profile", "/Account/Profile", "/Account/profile", "/account/Profile"})
@@ -323,6 +345,7 @@ public class AccountController {
         if (errors.hasErrors()) {
             model.addAttribute("user", accounts.loadProfile(userId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+            addConsent(userId, model);
             model.addAttribute("alertError", "Vui lòng kiểm tra thông tin hồ sơ.");
             return "account/profile";
         }

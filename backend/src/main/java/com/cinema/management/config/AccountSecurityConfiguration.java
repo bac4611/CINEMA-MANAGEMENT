@@ -57,6 +57,7 @@ public class AccountSecurityConfiguration {
                                 "/oauth2/**", "/login/oauth2/**").permitAll()
                         .requestMatchers("/Account/Profile", "/Account/profile", "/account/Profile", "/account/profile", "/account/change-email", "/account/confirm-email-change")
                         .authenticated()
+                        .requestMatchers("/account/marketing-consent").hasRole("KhachHang")
                         .requestMatchers("/admin", "/admin/**", "/Admin", "/Admin/**").hasRole("Admin")
                         .requestMatchers("/staff", "/staff/**", "/Staff", "/Staff/**").hasAnyRole("Staff", "Admin")
                         .requestMatchers(
@@ -77,6 +78,8 @@ public class AccountSecurityConfiguration {
                                 "/Booking/payment-success", "/booking/payment-success")
                         .hasRole("KhachHang")
                         .anyRequest().permitAll())
+                // The signed token of the email stands for the permission; mail programs have no session.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/email/unsubscribe"))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)

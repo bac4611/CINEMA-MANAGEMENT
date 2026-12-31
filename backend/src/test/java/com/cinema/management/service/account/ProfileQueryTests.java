@@ -77,7 +77,7 @@ class ProfileQueryTests {
         String html = webAppContextSetup(context).apply(springSecurity()).build()
                 .perform(get("/account/profile").with(user("customer@example.com").roles("KhachHang")).sessionAttr("UserID", ids[0]))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertEquals(2, statistics.getPrepareStatementCount(), "The page itself reads nothing more");
+        assertEquals(3, statistics.getPrepareStatementCount(), "The page itself only reads the choice about advertising");
         for (int b = 1; b <= 6; b++) assertTrue(html.contains("Movie " + b) && html.contains("S" + b + "3"), "Booking " + b);
     }
 

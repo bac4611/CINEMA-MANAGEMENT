@@ -51,6 +51,11 @@ public final class EmailTemplate {
 
     /** The content is HTML: everything in it that comes from users or the database must already be escaped. */
     static String layout(String title, String contentHtml, String disclaimer) {
+        return page(title, "", contentHtml, escape(disclaimer));
+    }
+
+    /** The banner is shown between the logo and the title. Banner, content and footer are HTML, like above. */
+    static String page(String title, String bannerHtml, String contentHtml, String footerHtml) {
         return """
                 <!DOCTYPE html>
                 <html lang="vi">
@@ -67,7 +72,7 @@ public final class EmailTemplate {
                 <tr><td align="center" bgcolor="#151515" style="padding:18px;background-color:#151515;border-bottom:2px solid #8b5e3c;border-radius:8px 8px 0 0;">
                 <img src="cid:%2$s" width="196" height="101" alt="COSMOS Cinema" style="display:block;border:0;width:196px;height:101px;color:#e1c194;font-size:20px;font-weight:700;">
                 </td></tr>
-                <tr><td style="padding:30px 26px 28px;color:#ffede3;">
+                %5$s<tr><td style="padding:30px 26px 28px;color:#ffede3;">
                 <h1 style="margin:0 0 18px;font-size:26px;line-height:1.25;color:#e1c194;">%1$s</h1>
                 %3$s
                 </td></tr>
@@ -77,7 +82,7 @@ public final class EmailTemplate {
                 </table>
                 </body>
                 </html>
-                """.formatted(escape(title), LOGO_CONTENT_ID, contentHtml, escape(disclaimer));
+                """.formatted(escape(title), LOGO_CONTENT_ID, contentHtml, footerHtml, bannerHtml);
     }
 
     static String escape(String value) {

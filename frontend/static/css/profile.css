@@ -238,6 +238,23 @@
     margin-top: 10px;
 }
 
+.profile-consent {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--profile-line);
+    font-size: .9rem;
+    line-height: 1.55;
+}
+
+.profile-consent p {
+    margin: 4px 0 12px;
+    color: var(--profile-muted);
+}
+
+.profile-consent button {
+    width: 100%;
+}
+
 /* Without the 0 the wide table of past orders would stretch the whole page instead of scrolling. */
 .profile-board {
     display: grid;
@@ -788,4 +805,22 @@
     .pending-order__body { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
     .pending-order__body img { width: 72px; height: 108px; }
     .pending-order__copy dl div { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
+}
+
+.profile-unsubscribe {
+    position: static;
+    width: min(520px, 100%);
+    margin: 0 auto;
+    padding: 34px 28px;
+    line-height: 1.65;
+}
+
+.profile-unsubscribe h1 {
+    margin-bottom: 16px;
+    line-height: 1.15;
+    text-align: left;
+}
+
+.profile-unsubscribe a {
+    color: var(--profile-gold);
 }
