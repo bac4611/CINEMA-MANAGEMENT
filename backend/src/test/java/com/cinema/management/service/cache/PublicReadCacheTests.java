@@ -59,6 +59,18 @@ class PublicReadCacheTests {
     }
 
     @Test
+    void backgroundWorkRefreshesItselfSoTheQueueStaysFreeForVisitors() throws Exception {
+        for (int i = 0; i < 300; i++) redis.put(i, "old");
+        var done = new CountDownLatch(1);
+        refresher.execute(() -> {
+            for (int i = 0; i < 300; i++) cache.get(i, () -> "new");
+            done.countDown();
+        });
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        for (int i = 0; i < 300; i++) assertEquals("new", redis.get(i, String.class));
+    }
+
+    @Test
     void aFailedRefreshKeepsTheOldValueAndTheNextVisitorTriesAgain() throws Exception {
         cache.get("key", () -> "old");
         expire();

@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public class CacheRefresher implements Executor, DisposableBean {
     // Few threads, so refreshing never takes most of the database connections from customers.
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS,
-            new LinkedBlockingQueue<>(100), Thread.ofPlatform().name("cache-refresh-", 0).daemon().factory());
+            new LinkedBlockingQueue<>(100), Worker::new);
     private final TransactionTemplate reading;
     private final Duration staleFor;
 
@@ -31,12 +31,25 @@ public class CacheRefresher implements Executor, DisposableBean {
     /** How long after its lifetime a value may still be shown while a newer one is being loaded. */
     public Duration staleFor() { return staleFor; }
 
-    /** Throws RejectedExecutionException when too much is waiting already. */
+    /**
+     * Throws RejectedExecutionException when too much is waiting already. Work that already runs in the background
+     * refreshes what it needs itself, so preparing many movies never fills the queue that visitors rely on.
+     */
     @Override
-    public void execute(Runnable refresh) { workers.execute(refresh); }
+    public void execute(Runnable refresh) {
+        if (Thread.currentThread() instanceof Worker) refresh.run();
+        else workers.execute(refresh);
+    }
 
     public <T> T read(Supplier<T> load) { return reading.execute(status -> load.get()); }
 
     @Override
     public void destroy() { workers.shutdownNow(); }
+
+    private static final class Worker extends Thread {
+        Worker(Runnable work) {
+            super(work, "cache-refresh");
+            setDaemon(true);
+        }
+    }
 }

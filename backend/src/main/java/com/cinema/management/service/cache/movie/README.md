@@ -28,3 +28,7 @@ của các service sử dụng và di chuyển/cập nhật các bài test liên
 
 Cache danh sách đã bỏ qua cache trong transaction ghi để không phát tán dữ liệu
 chưa commit. Cache chi tiết phim hiện vẫn dùng Caffeine, nạp lại ngầm sau 15 phút.
+
+`MovieDetailsWarmUp` mở sẵn trang chi tiết của tối đa 100 phim mới nhất khi web khởi động
+và mỗi 5 phút (`cinema.cache.warm-up.interval`), chạy ngầm từng phim một.
+Đặt `cinema.cache.warm-up.enabled=false` để tắt.
