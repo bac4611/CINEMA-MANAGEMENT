@@ -3,6 +3,7 @@ package com.cinema.management.controller.booking;
 import com.cinema.management.model.dto.request.SePayWebhookRequest;
 import com.cinema.management.model.dto.request.SelectConcessionsRequest;
 import com.cinema.management.model.dto.request.SelectShowtimeRequest;
+import com.cinema.management.model.viewmodel.booking.SeatChoiceViewModel;
 import com.cinema.management.service.booking.BookingService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.env.Environment;
@@ -88,11 +89,17 @@ public class BookingController {
             return "redirect:/booking";
         }
         model.addAttribute("booking", booking);
-        var seatRows = new TreeMap<String, List<com.cinema.management.model.viewmodel.booking.SeatChoiceViewModel>>();
+        var seatRows = new TreeMap<String, List<SeatChoiceViewModel>>();
         booking.getSeatChoices().stream()
-                .sorted(Comparator.comparing(com.cinema.management.model.viewmodel.booking.SeatChoiceViewModel::getSeatCode))
+                // Shorter codes first, so A10 comes after A9 and not after A1.
+                .sorted(Comparator.comparingInt((SeatChoiceViewModel seat) -> seat.getSeatCode().length())
+                        .thenComparing(SeatChoiceViewModel::getSeatCode))
                 .forEach(seat -> seatRows.computeIfAbsent(seat.getSeatCode().substring(0, 1), key -> new ArrayList<>()).add(seat));
         model.addAttribute("seatRows", seatRows);
+        // Couple seats are two columns wide and wrap, so only the other rows set the width of the map.
+        model.addAttribute("seatColumns", seatRows.values().stream()
+                .mapToInt(row -> (int) row.stream().filter(seat -> !"Couple".equals(seat.getSeatType())).count())
+                .filter(count -> count > 1).max().orElse(10));
         return "booking/select-seats";
     }
 

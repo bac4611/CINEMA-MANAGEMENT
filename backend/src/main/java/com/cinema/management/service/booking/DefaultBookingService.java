@@ -289,6 +289,7 @@ public class DefaultBookingService implements BookingService {
         Showtime showtime = hold.getShowtime();
         BookingViewModel model = new BookingViewModel();
         model.setMovieId(hold.getMovie().getMovieId()); model.setMovieTitle(hold.getMovie().getTitle());
+        model.setPosterUrl(hold.getMovie().getPosterUrl());
         model.setShowtimeId(showtime.getShowtimeId()); model.setSelectedDate(showtime.getDate().toString());
         model.setSelectedTime(showtime.getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
         model.setCinemaFormat(presentationFormat(showtime)); model.setBookingExpiresAtUtc(hold.getExpiresAtUtc());
@@ -711,6 +712,7 @@ public class DefaultBookingService implements BookingService {
         hold.getSeatHolds().forEach(item -> ownSeats.put(item.getSeatId(), item));
         BookingViewModel model = new BookingViewModel();
         model.setMovieId(hold.getMovie().getMovieId()); model.setMovieTitle(hold.getMovie().getTitle());
+        model.setPosterUrl(hold.getMovie().getPosterUrl());
         model.setShowtimeId(showtime.getShowtimeId()); model.setSelectedDate(showtime.getDate().toString());
         model.setSelectedTime(showtime.getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
         model.setCinemaFormat(presentationFormat(showtime)); model.setBookingExpiresAtUtc(hold.getExpiresAtUtc());

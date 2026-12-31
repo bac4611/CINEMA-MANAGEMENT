@@ -1,32 +1,84 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chọn ghế | Cosmos Cinema</title><link rel="stylesheet" th:href="@{/css/select-seats.css}"><link rel="stylesheet" th:href="@{/css/footer.css}"></head>
-<body th:with="b=${booking}">
-<header class="site-header"><div class="shell header-row">
-<a th:href="@{/home}" class="brand"><span class="brand-mark" aria-hidden="true"></span> COSMOS CINEMA</a>
-<div class="booking-header-actions"><div th:replace="~{booking/_booking-timer :: timer(${b.bookingExpiresAtUtc})}"></div><form th:action="@{/booking/cancel-booking}" method="post" class="cancel-form"><button type="submit" class="cancel-button" onclick="return confirm('Bạn có chắc muốn huỷ quá trình đặt vé?');">Huỷ</button></form></div>
-</div></header>
-<div class="stepper-wrap"><nav class="shell stepper" aria-label="Tiến trình đặt vé">
-<button type="button" class="stepper-button complete" disabled><span class="step-number">1</span><span class="step-label">Thông tin phim</span></button>
-<button type="button" class="stepper-button active" aria-current="step"><span class="step-number">2</span><span class="step-label">Ghế ngồi</span></button>
-<button type="button" class="stepper-button" disabled><span class="step-number">3</span><span class="step-label">Đồ ăn/uống</span></button>
-<button type="button" class="stepper-button" disabled><span class="step-number">4</span><span class="step-label">Thanh toán</span></button>
-</nav></div>
-<main class="shell"><div class="booking-step active" data-step="2">
-<header class="step-heading"><div><p class="eyebrow">Step 2 of 4 · Select seats</p><h2 style="font-size:40px" th:text="${b.movieTitle}"></h2><div class="movie-meta"><span class="meta-pill" th:text="|▣ ${b.selectedDate}|"></span><span class="meta-pill" th:text="|◷ ${b.selectedTime}|"></span><span class="meta-pill" th:text="|⌖ ${b.cinemaFormat}|"></span><span class="meta-pill" th:if="${!#strings.isEmpty(b.offerCode)}" th:text="|Ưu đãi ${b.offerCode}|"></span></div></div></header>
-<p class="card booking-alert" th:if="${alertError}" th:text="${alertError}" role="alert"></p><p id="seatError" class="booking-alert" role="alert" hidden></p>
-<form th:action="@{/booking/select-seats}" method="post" id="seatForm" th:attr="data-hold-url=@{/booking/hold-seat}">
-<section class="card seat-card" aria-label="Sơ đồ ghế"><div class="screen-wrap"><div class="screen"></div><div class="screen-label">MÀN HÌNH CHIẾU</div></div>
-<div class="seat-matrix"><div class="seat-row" th:each="row : ${seatRows}" th:classappend="${row.value[0].seatType == 'Couple'} ? 'sweetbox-row'"><span class="row-label" th:text="${row.key}"></span>
-<button type="button" th:each="seat : ${row.value}" class="seat"
- th:classappend="|${seat.seatType == 'Couple' ? 'couple sweetbox' : (seat.seatType == 'VIP' ? 'vip' : 'regular')} ${seat.occupied ? 'occupied' : ''} ${seat.selected ? 'selected' : ''}|"
- th:disabled="${seat.occupied}" th:attr="data-seat-id=${seat.seatId},data-seat-code=${seat.seatCode},data-price=${seat.price},data-seat-type=${seat.seatType},aria-label=|Ghế ${seat.seatCode}|,aria-pressed=${seat.selected},title=|Ghế ${seat.seatCode} · ${seat.seatType}|"
- th:text="${seat.seatType == 'Regular' ? '' : seat.seatCode}"></button></div></div>
-<div class="legend"><span><i></i>Ghế thường</span><span><i class="vip-key"></i>VIP</span><span><i class="sweet-key"></i>Ghế đôi</span></div></section>
-<aside class="card summary-card"><h3 class="summary-title">Đặt Ghế</h3><span class="summary-label">Ghế đã chọn</span>
-<div class="selected-list" id="selectedSeatsList" aria-live="polite"><div th:if="${#lists.isEmpty(b.selectedSeats)}" class="empty-state">Chọn ghế từ sơ đồ</div><div th:each="code : ${b.selectedSeats}" class="selected-line"><span th:text="|Ghế ${code}|"></span><span th:text="${#numbers.formatDecimal(b.seatPrice(code),0,'POINT',0,'COMMA')} + ' ₫'"></span></div></div>
-<div class="totals"><div class="total-line"><span id="ticketCount" th:text="|Số lượng ghế (${#lists.size(b.selectedSeats)})|"></span><span id="ticketSubtotal" th:text="${#numbers.formatDecimal(b.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></span></div></div>
-<div class="summary-actions"><button type="submit" class="primary-button full" id="confirmSeatButton" th:disabled="${#lists.isEmpty(b.selectedSeats)}">Xác nhận đặt ghế →</button><a class="secondary-button full" th:href="@{/booking/select-showtime(movieId=${b.movieId})}">← Thay đổi suất chiếu</a></div><p class="secure-note">▱ Giao dịch được bảo mật</p></aside>
-</form></div></main>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Chọn ghế - Cosmos Cinema</title>
+    <link rel="stylesheet" th:href="@{/css/booking.css}">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/select-seats.css}">
+    <link rel="stylesheet" th:href="@{/css/footer.css}">
+</head>
+<body class="seat-body" th:with="b=${booking}">
+<main class="seat-page">
+    <header class="site-header">
+        <div class="shell header-row">
+            <a th:href="@{/home}" class="brand"><span class="brand-mark" aria-hidden="true"></span><span>COSMOS</span></a>
+            <div class="booking-header-actions pay-timer" th:with="timerLabel='Giữ ghế còn'">
+                <div th:replace="~{booking/_booking-timer :: timer(${b.bookingExpiresAtUtc})}"></div>
+                <form th:action="@{/booking/cancel-booking}" method="post"><button type="submit" class="cancel-button" onclick="return confirm('Bạn có chắc muốn hủy quá trình đặt vé?');">Hủy đặt vé</button></form>
+            </div>
+        </div>
+    </header>
+    <div class="shell">
+        <ol th:replace="~{booking/_payment-steps :: steps(2)}"></ol>
+        <div class="seat-heading">
+            <h1 th:text="${b.movieTitle}"></h1>
+            <p><span th:text="|${#strings.substring(b.selectedDate,8,10)}/${#strings.substring(b.selectedDate,5,7)}/${#strings.substring(b.selectedDate,0,4)}, ${b.selectedTime}, ${b.cinemaFormat}. Chọn tối đa 5 ghế.|"></span><span th:if="${!#strings.isEmpty(b.offerCode)}" th:text="| Ưu đãi ${b.offerCode}.|"></span></p>
+        </div>
+        <p class="seat-alert" th:if="${alertError}" th:text="${alertError}" role="alert"></p>
+        <form th:action="@{/booking/select-seats}" method="post" id="seatForm" th:attr="data-hold-url=@{/booking/hold-seat}">
+            <div class="seat-layout">
+                <section class="card seat-map" aria-label="Sơ đồ ghế">
+                    <div class="seat-map__scroll">
+                        <div class="seat-map__inner" th:style="|--cols:${seatColumns}|">
+                            <div class="seat-screen">Màn hình</div>
+                            <div th:each="row : ${seatRows}" class="seat-line" th:classappend="${row.value[0].seatType == 'Couple' ? 'seat-line--couple' : ''}">
+                                <span aria-hidden="true" th:text="${row.key}"></span>
+                                <div class="seat-line__seats">
+                                    <button type="button" th:each="seat : ${row.value}" class="seat-btn"
+                                            th:with="kind=${seat.seatType == 'Couple' ? 'ghế đôi' : (seat.seatType == 'VIP' ? 'VIP' : 'thường')}"
+                                            th:classappend="|${#strings.toLowerCase(seat.seatType)} ${seat.occupied ? 'occupied' : ''} ${seat.selected ? 'selected' : ''}|"
+                                            th:disabled="${seat.occupied}"
+                                            th:attr="data-seat-id=${seat.seatId},data-seat-code=${seat.seatCode},data-price=${seat.price},data-seat-kind=${kind},aria-label=|Ghế ${seat.seatCode}, ${kind}|,aria-pressed=${seat.selected}"
+                                            th:text="${#strings.substring(seat.seatCode,1)}"></button>
+                                </div>
+                                <span aria-hidden="true" th:text="${row.key}"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <ul class="seat-legend">
+                        <li th:if="${b.seatChoices.^[seatType == 'Regular'] != null}"><i class=""></i><span th:text="|Thường ${#numbers.formatDecimal(b.standardTicketPrice,0,'POINT',0,'COMMA')} ₫|"></span></li>
+                        <li th:if="${b.seatChoices.^[seatType == 'VIP'] != null}"><i class="vip"></i><span th:text="|VIP ${#numbers.formatDecimal(b.vipTicketPrice,0,'POINT',0,'COMMA')} ₫|"></span></li>
+                        <li th:if="${b.seatChoices.^[seatType == 'Couple'] != null}"><i class="couple"></i><span th:text="|Ghế đôi ${#numbers.formatDecimal(b.sweetboxTicketPrice,0,'POINT',0,'COMMA')} ₫|"></span></li>
+                        <li><i class="selected"></i>Đang chọn</li>
+                        <li><i class="occupied"></i>Đã bán</li>
+                    </ul>
+                </section>
+                <aside class="card seat-side">
+                    <div class="seat-side__movie">
+                        <img th:src="${#strings.isEmpty(b.posterUrl) ? '/images/common/cosmos.png' : b.posterUrl}" th:alt="|Poster ${b.movieTitle}|">
+                        <div>
+                            <h2 th:text="${b.movieTitle}"></h2>
+                            <p><span th:text="|${#strings.substring(b.selectedDate,8,10)}/${#strings.substring(b.selectedDate,5,7)}/${#strings.substring(b.selectedDate,0,4)}, ${b.selectedTime}|"></span><br><span th:text="${b.cinemaFormat}"></span></p>
+                        </div>
+                    </div>
+                    <h3 id="seatCount" th:text="|Ghế đã chọn (${#lists.size(b.selectedSeats)}/5)|"></h3>
+                    <div class="seat-picked" id="selectedSeatsList" aria-live="polite"></div>
+                    <div class="seat-sum"><span>Tạm tính</span><strong data-seat-total th:text="${#numbers.formatDecimal(b.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                    <button type="submit" class="primary-button full" data-seat-confirm th:disabled="${#lists.isEmpty(b.selectedSeats)}">Tiếp tục</button>
+                    <a class="secondary-button full" th:href="@{/booking/select-showtime(movieId=${b.movieId})}">Đổi suất chiếu</a>
+                </aside>
+            </div>
+            <div class="seat-bar">
+                <p id="seatError" class="seat-alert" role="alert" hidden></p>
+                <div><span id="seatBarCodes" th:text="${#lists.isEmpty(b.selectedSeats) ? 'Chưa chọn ghế' : 'Ghế ' + #strings.listJoin(b.selectedSeats, ', ')}"></span><strong data-seat-total th:text="${#numbers.formatDecimal(b.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                <button type="submit" class="primary-button" data-seat-confirm th:disabled="${#lists.isEmpty(b.selectedSeats)}">Tiếp tục</button>
+            </div>
+        </form>
+    </div>
+</main>
 <footer th:replace="~{fragments/footer :: footer}"></footer>
-<script th:src="@{/js/select-seats.js}" defer></script></body></html>
+<script th:src="@{/js/select-seats.js}" defer></script>
+</body>
+</html>

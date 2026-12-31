@@ -198,8 +198,36 @@ class SeatSelectionQueryIntegrationTests {
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(html.contains("Seat query movie"));
         assertTrue(html.contains("/booking/hold-seat"));
+        assertTrue(html.contains("src=\"/poster.jpg\""));
         assertTrue(html.contains("cosmos-site-footer"));
         assertEquals(3, stats.getPrepareStatementCount());
+    }
+
+    @Test
+    void fullRoomShowsEverySeatInNumberOrderWithCoupleSeatsOutsideTheColumnCount() throws Exception {
+        Fixture f = fixture();
+        for (var type : Map.of("VIP", "1.5", "Couple", "2.5").entrySet()) {
+            SeatTypePricing price = new SeatTypePricing(); price.setSeatType(type.getKey());
+            price.setMultiplier(new BigDecimal(type.getValue())); em.persist(price);
+        }
+        for (int i=8; i<=10; i++) seat(f.room, "A"+i);
+        for (char row='B'; row<='J'; row++) for (int i=1; i<=10; i++) {
+            seat(f.room, ""+row+i).setSeatType(row == 'J' ? "Couple" : row == 'I' ? "VIP" : "Regular");
+        }
+        Statistics stats = reset();
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String html = mvc.perform(get("/booking/select-seats").with(user("seat@example.com").roles("KhachHang"))
+                        .sessionAttr("BookingHoldId", f.hold.getBookingHoldId().toString()))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(3, stats.getPrepareStatementCount());
+        assertEquals(100, html.split("data-seat-id=", -1).length - 1);
+        for (String type : List.of("Thường", "VIP", "Ghế đôi")) {
+            assertTrue(html.matches("(?s).*>" + type + " [0-9.]+ ₫<.*"), type + " price in the legend");
+        }
+        assertTrue(html.contains("--cols:10"), "Ten couple seats must not widen the map");
+        assertTrue(html.indexOf("data-seat-code=\"A9\"") < html.indexOf("data-seat-code=\"A10\""));
+        assertTrue(html.indexOf("data-seat-code=\"A2\"") < html.indexOf("data-seat-code=\"A10\""));
     }
 
     @Test
@@ -301,6 +329,7 @@ class SeatSelectionQueryIntegrationTests {
             assertTrue(html.contains(expected), expected);
         }
         assertTrue(html.contains(path.endsWith("checkout") ? "/booking/start-payment" : "/booking/update-combo-hold"));
+        if (path.endsWith("checkout")) assertTrue(html.contains("src=\"/poster.jpg\""), "Checkout shows the movie poster");
         assertEquals(3, stats.getPrepareStatementCount());
     }
 
