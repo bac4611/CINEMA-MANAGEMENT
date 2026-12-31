@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Filled in by /js/pending-payment.js after the page is shown: no personal data in public pages. */-->
+<aside th:fragment="notice" class="pending-notice" data-pending-payment="notice" hidden aria-label="Đơn đang chờ thanh toán"
+       th:attr="data-url=@{/booking/pending-payment}">
+    <div class="pending-notice__copy">
+        <strong data-pending-title></strong>
+        <span><span data-pending-when></span> · Còn <b data-pending-time></b></span>
+    </div>
+    <form th:action="@{/booking/resume-payment}" method="post" data-pending-resume>
+        <input type="hidden" name="paymentReference" data-pending-reference>
+        <button type="submit">Tiếp tục thanh toán</button>
+    </form>
+    <a th:href="@{/account/profile}" data-pending-review hidden>Đang đối soát · Xem đơn</a>
+    <button type="button" class="pending-notice__close" data-pending-close aria-label="Đóng thông báo">×</button>
+</aside>
+</body>
+</html>

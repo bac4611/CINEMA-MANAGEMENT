@@ -91,7 +91,7 @@ class PaymentRecoveryTests {
     void paymentAfterCancellingIsKept() {
         UUID hold = select(customer, null).holdId();
         String code = startPayment(hold);
-        service.cancelHold(hold);
+        assertEquals(Status.SUCCESS, service.cancelBooking(customer.getUserId(), hold).status());
         assertEquals(Status.SUCCESS, pay(code, 1, 90000).status());
         assertKept(Reason.LATE, code, 90000);
     }

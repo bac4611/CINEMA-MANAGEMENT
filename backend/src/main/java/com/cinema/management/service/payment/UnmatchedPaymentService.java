@@ -57,6 +57,12 @@ public class UnmatchedPaymentService {
         return payments.findByResolvedAtUtcIsNotNullOrderByResolvedAtUtcDesc(RESOLVED_LIMIT);
     }
 
+    /** Money arrived for this order that staff still have to look at. */
+    @Transactional(readOnly = true)
+    public boolean isUnderReview(int paymentIntentId) {
+        return payments.existsByPaymentIntentPaymentIntentIdAndResolvedAtUtcIsNull(paymentIntentId);
+    }
+
     @Transactional(readOnly = true)
     public long countOpen() {
         return payments.countByResolvedAtUtcIsNull();

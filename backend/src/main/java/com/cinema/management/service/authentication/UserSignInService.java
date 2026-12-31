@@ -1,6 +1,7 @@
 package com.cinema.management.service.authentication;
 
 import com.cinema.management.model.entity.account.User;
+import com.cinema.management.service.booking.BookingSession;
 import jakarta.servlet.http.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.*;
@@ -35,6 +36,11 @@ public class UserSignInService {
             boolean rememberMe) {
         HttpSession session = request.getSession(true);
         request.changeSessionId();
+        Object previousUser = session.getAttribute("UserID");
+        if (!java.util.Objects.equals(previousUser, user.getUserId())) {
+            // Someone else used this browser: their seats and payment must not pass to this account.
+            BookingSession.clearBooking(session);
+        }
         session.setAttribute(AUTHENTICATED_AT, Instant.now());
         session.setAttribute("UserEmail", user.getEmail());
         session.setAttribute("UserFullName", user.getFullName());

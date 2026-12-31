@@ -12,6 +12,7 @@ import java.util.List;
 public interface UnmatchedPaymentRepository extends JpaRepository<UnmatchedPayment, Integer> {
     boolean existsBySePayTransactionId(Long sePayTransactionId);
     long countByResolvedAtUtcIsNull();
+    boolean existsByPaymentIntentPaymentIntentIdAndResolvedAtUtcIsNull(Integer paymentIntentId);
 
     @EntityGraph(attributePaths = {"paymentIntent.user", "paymentIntent.movie"})
     List<UnmatchedPayment> findByResolvedAtUtcIsNullOrderByReceivedAtUtcAsc(Limit limit);

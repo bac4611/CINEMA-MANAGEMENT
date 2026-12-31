@@ -28,6 +28,7 @@
                             <div class="pay-field pay-field--ref"><dt>Nội dung chuyển khoản</dt><dd><span id="paymentReference" th:text="${p.paymentReference}"></span><button type="button" id="copyReference" class="pay-copy" aria-live="polite">Sao chép</button></dd></div>
                         </dl>
                         <p class="pay-note">Giữ nguyên nội dung chuyển khoản để hệ thống nhận ra đơn của bạn.</p>
+                        <p class="pay-note">Lỡ đóng trang? Vào <a th:href="@{/account/profile}">Trang cá nhân</a> để thanh toán tiếp hoặc hủy đơn.</p>
                     </div>
                 </div>
                 <p id="paymentState" class="pay-state" role="status">Đang chờ ngân hàng xác nhận. Trang sẽ tự chuyển khi nhận được tiền.</p>
@@ -55,6 +56,7 @@
 </main>
 <script th:inline="javascript">
 document.addEventListener('DOMContentLoaded', () => {
+    try { sessionStorage.removeItem('cosmos.no-pending-payment'); } catch (e) { }
     const reference = /*[[${payment.paymentReference}]]*/ '';
     const statusUrl = /*[[@{/booking/payment-status}]]*/ '/booking/payment-status';
     const successUrl = /*[[@{/booking/payment-success}]]*/ '/booking/payment-success';
@@ -80,6 +82,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.status === 'Success' && data.bookingId) {
                 location.replace(`${successUrl}?bookingId=${data.bookingId}`);
                 return;
+            }
+            if (data.status === 'Processing' || data.status === 'Expired') {
+                document.querySelectorAll('.pay-heading, .pay-qr, .pay-dev').forEach(element => element.remove());
+            }
+            if (data.status === 'Processing') {
+                state.textContent = 'Rạp đang kiểm tra giao dịch. Vui lòng không chuyển khoản lần nữa.';
             }
             if (data.status === 'Expired') {
                 state.textContent = 'Phiên thanh toán đã hết hạn.';

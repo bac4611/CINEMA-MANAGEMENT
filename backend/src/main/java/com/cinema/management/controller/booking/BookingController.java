@@ -3,8 +3,10 @@ package com.cinema.management.controller.booking;
 import com.cinema.management.model.dto.request.SePayWebhookRequest;
 import com.cinema.management.model.dto.request.SelectConcessionsRequest;
 import com.cinema.management.model.dto.request.SelectShowtimeRequest;
+import com.cinema.management.model.dto.response.PendingPaymentResponse;
 import com.cinema.management.model.viewmodel.booking.SeatChoiceViewModel;
 import com.cinema.management.service.booking.BookingService;
+import com.cinema.management.service.booking.BookingSession;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
@@ -20,11 +22,7 @@ import java.util.*;
 
 @Controller
 public class BookingController {
-    private static final String HOLD_ID = "BookingHoldId";
-    private static final List<String> BOOKING_SESSION_KEYS = List.of(
-            HOLD_ID, "SelectedMovieId", "SelectedShowtimeId", "SelectedDate", "SelectedTime",
-            "SelectedFormat", "SelectedOfferCode", "SelectedSeats", "SelectedConcessions",
-            "PaymentReference", "PaymentExpiresAtUtc");
+    private static final String HOLD_ID = BookingSession.HOLD_ID;
     private final BookingService bookings;
     private final Environment environment;
     public BookingController(BookingService bookings, Environment environment) {
@@ -54,12 +52,19 @@ public class BookingController {
         return bookings.getAvailability(movieId);
     }
 
+    /** With a showtime, as on the movie page, the customer goes straight on to its seats. */
     @GetMapping("/booking/select-showtime")
-    public String selectShowtime(@RequestParam int movieId, HttpServletRequest request,
-                                 Model model, RedirectAttributes flash) {
+    public String selectShowtime(@RequestParam int movieId, @RequestParam(required = false) Integer showtimeId,
+                                 HttpServletRequest request, Model model, RedirectAttributes flash) {
         Integer userId = currentUserId(request);
-        if (userId == null) return requireLogin(flash);
+        if (userId == null) return requireLogin(movieId, showtimeId, request, flash);
+        if (!request.isUserInRole("KhachHang")) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (showtimeId != null) return openShowtime(userId, movieId, showtimeId, request, flash);
         var result = bookings.prepareShowtime(userId, movieId, currentHoldId(request));
+        if (result.status() == BookingService.Status.PROCESSING) {
+            flash.addFlashAttribute("pendingPaymentError", result.message());
+            return "redirect:/account/profile";
+        }
         if (result.status() == BookingService.Status.NOT_FOUND) throw notFound();
         if (result.status() == BookingService.Status.PAYMENT_PENDING) {
             return resumePayment(result.holdId(), result.paymentReference(), result.message(), request, flash);
@@ -79,6 +84,31 @@ public class BookingController {
     public String selectShowtimeFromSchedule(@ModelAttribute SelectShowtimeRequest form,
                                              HttpServletRequest request, RedirectAttributes flash) {
         return selectShowtimeInternal(form, request, flash, true);
+    }
+
+    /** Where signing in leads to when the visitor had already picked a movie or a showtime. */
+    @GetMapping("/booking/continue")
+    public String continueBooking(@RequestParam(required = false) String selection,
+                                  HttpServletRequest request, RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) {
+            if (selection != null) flash.addAttribute("selection", selection);
+            return "redirect:/account/login";
+        }
+        var picked = selection == null || selection.isBlank() ? null : BookingSession.takeSelection(request, selection).orElse(null);
+        if (picked == null) {
+            flash.addFlashAttribute("alertError", "Lựa chọn trước khi đăng nhập đã hết hạn. Vui lòng chọn lại suất chiếu.");
+            return "redirect:/booking";
+        }
+        if (!"KhachHang".equals(request.getSession().getAttribute("UserRole"))) {
+            flash.addFlashAttribute("alertError", "Chỉ tài khoản khách hàng được đặt vé.");
+            return "redirect:/booking";
+        }
+        if (picked.showtimeId() == null) {
+            flash.addAttribute("movieId", picked.movieId());
+            return "redirect:/booking/select-showtime";
+        }
+        return openShowtime(userId, picked.movieId(), picked.showtimeId(), request, flash);
     }
 
     @GetMapping("/booking/select-showtime-from-schedule")
@@ -126,8 +156,20 @@ public class BookingController {
     @PostMapping({"/booking/hold-seat", "/Booking/HoldSeat", "/Booking/hold-seat", "/booking/HoldSeat"})
     @ResponseBody
     public ResponseEntity<?> holdSeat(@RequestParam int seatId, @RequestParam boolean select,
+                                      @RequestParam(required = false) Integer showtimeId,
                                       HttpServletRequest request) {
-        var result = bookings.updateSeat(currentHoldId(request), seatId, select);
+        // Another tab may have moved this booking to another showtime in the same room.
+        var session = request.getSession(false);
+        Object selected = session == null ? null : session.getAttribute(BookingSession.SHOWTIME_ID);
+        if (showtimeId != null && selected != null && !showtimeId.equals(selected)) {
+            return ResponseEntity.status(HttpStatus.GONE)
+                    .body(Map.of("message", "Bạn đã đổi suất chiếu ở một tab khác."));
+        }
+        Integer customer = currentUserId(request);
+        if (customer == null || !request.isUserInRole("KhachHang")) {
+            return response(BookingService.Status.UNAUTHORIZED, "Vui lòng đăng nhập lại để chọn ghế.");
+        }
+        var result = bookings.updateSeat(currentHoldId(request), seatId, select, customer, showtimeId);
         if (result.status() == BookingService.Status.SUCCESS) {
             return ResponseEntity.ok(Map.of("selected", result.selected()));
         }
@@ -213,21 +255,82 @@ public class BookingController {
         if (userId == null) return "redirect:/account/login";
         String reference = sessionString(request, "PaymentReference");
         if (!hasText(reference)) {
-            reference = bookings.findPendingPaymentReference(currentHoldId(request), userId).orElse(null);
+            // Another browser, or a new session: the order belongs to the account, so look it up there.
+            var open = bookings.resumePayment(userId, null);
+            if (open.bookingId() != null) return paid(open.bookingId(), request, flash);
+            if (open.status() == BookingService.Status.PROCESSING) {
+                flash.addFlashAttribute("pendingPaymentError", open.message());
+                return "redirect:/account/profile";
+            }
+            if (open.holdId() == null) return "redirect:/booking/checkout";
+            reference = open.paymentReference();
+            request.getSession().setAttribute(HOLD_ID, open.holdId().toString());
+            request.getSession().setAttribute("PaymentReference", reference);
         }
-        if (!hasText(reference)) return "redirect:/booking/checkout";
         var result = bookings.getPaymentPage(userId, reference);
+        if (result.status() == BookingService.Status.PROCESSING) {
+            flash.addFlashAttribute("pendingPaymentError", result.message());
+            return "redirect:/account/profile";
+        }
         if (result.bookingId() != null) {
             clearBookingSession(request);
             return "redirect:/booking/payment-success?bookingId=" + result.bookingId();
         }
         if (result.status() != BookingService.Status.SUCCESS) {
             clearBookingSession(request);
-            flash.addFlashAttribute("paymentError", result.message());
+            flash.addFlashAttribute("alertError", result.message());
             return "redirect:/booking";
         }
+        request.getSession().setAttribute("PaymentExpiresAtUtc", result.model().getExpiresAtUtc().toString());
         model.addAttribute("payment", result.model());
         return "booking/payment";
+    }
+
+    /** Loaded by pages after they are shown, so that public pages stay free of personal data and extra queries. */
+    @GetMapping("/booking/pending-payment")
+    @ResponseBody
+    public ResponseEntity<PendingPaymentResponse> pendingPayment(HttpServletRequest request) {
+        Integer userId = currentUserId(request);
+        if (userId == null || !request.isUserInRole("KhachHang")) return ResponseEntity.noContent().build();
+        return bookings.findPendingPayment(userId)
+                .map(order -> ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(order))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/booking/resume-payment")
+    public String resumePayment(@RequestParam String paymentReference, HttpServletRequest request,
+                                RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) return "redirect:/account/login";
+        var result = bookings.resumePayment(userId, paymentReference);
+        if (result.bookingId() != null) return paid(result.bookingId(), request, flash);
+        if (result.status() != BookingService.Status.SUCCESS) {
+            flash.addFlashAttribute("pendingPaymentError", result.message());
+            return "redirect:/account/profile";
+        }
+        return resumePayment(result.holdId(), result.paymentReference(), null, request, flash);
+    }
+
+    @PostMapping("/booking/cancel-payment")
+    public String cancelPayment(@RequestParam String paymentReference, HttpServletRequest request,
+                                RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) return "redirect:/account/login";
+        var result = bookings.cancelPayment(userId, paymentReference);
+        if (result.bookingId() != null) return paid(result.bookingId(), request, flash);
+        if (result.status() == BookingService.Status.SUCCESS) {
+            if (paymentReference.equals(sessionString(request, "PaymentReference"))) clearBookingSession(request);
+            flash.addFlashAttribute("successMessage", "Đã hủy đơn, ghế và combo đã được hoàn lại.");
+        } else {
+            flash.addFlashAttribute("pendingPaymentError", result.message());
+        }
+        return "redirect:/account/profile";
+    }
+
+    private String paid(int bookingId, HttpServletRequest request, RedirectAttributes flash) {
+        clearBookingSession(request);
+        flash.addAttribute("bookingId", bookingId);
+        return "redirect:/booking/payment-success";
     }
 
     @PostMapping({"/booking/complete-dev-payment", "/Booking/CompleteDevPayment", "/Booking/complete-dev-payment", "/booking/CompleteDevPayment"})
@@ -263,6 +366,7 @@ public class BookingController {
         }
         String status = switch (result.status()) {
             case SUCCESS -> "Success";
+            case PROCESSING -> "Processing";
             case EXPIRED -> "Expired";
             default -> "Pending";
         };
@@ -290,7 +394,12 @@ public class BookingController {
 
     @PostMapping({"/booking/cancel-booking", "/Booking/CancelBooking", "/Booking/cancel-booking", "/booking/CancelBooking"})
     public String cancelBooking(HttpServletRequest request, RedirectAttributes flash) {
-        bookings.cancelHold(currentHoldId(request));
+        var result = bookings.cancelBooking(currentUserId(request), currentHoldId(request));
+        if (result.bookingId() != null) return paid(result.bookingId(), request, flash);
+        if (result.status() == BookingService.Status.CONFLICT) {
+            flash.addFlashAttribute("paymentError", result.message());
+            return "redirect:/booking/payment";
+        }
         clearBookingSession(request);
         flash.addFlashAttribute("bookingMessage", "Đã hủy quá trình đặt vé và hoàn lại ghế/combo.");
         return "redirect:/home";
@@ -308,15 +417,38 @@ public class BookingController {
     private String selectShowtimeInternal(SelectShowtimeRequest form, HttpServletRequest request,
                                           RedirectAttributes flash, boolean requireFuture) {
         Integer userId = currentUserId(request);
-        if (userId == null) return requireLogin(flash);
+        if (userId == null) {
+            return requireLogin(form.getMovieId(), form.getShowtimeId() > 0 ? form.getShowtimeId() : null, request, flash);
+        }
+        if (!request.isUserInRole("KhachHang")) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
         var result = bookings.selectShowtime(userId, currentHoldId(request), form, requireFuture);
+        return afterSelection(result, form, request, flash, requireFuture ? "redirect:/booking"
+                : "redirect:/booking/select-showtime?movieId=" + form.getMovieId());
+    }
+
+    /** Never moves on to another showtime by itself: a full or unavailable one leads back to the movie's schedule. */
+    private String openShowtime(int userId, int movieId, int showtimeId, HttpServletRequest request,
+                                RedirectAttributes flash) {
+        String schedule = "redirect:/booking?movieId=" + movieId;
+        if (bookings.isSoldOut(userId, showtimeId)) {
+            flash.addFlashAttribute("alertError", "Suất chiếu bạn chọn đã hết ghế. Vui lòng chọn suất khác.");
+            return schedule;
+        }
+        var form = new SelectShowtimeRequest();
+        form.setMovieId(movieId);
+        form.setShowtimeId(showtimeId);
+        return afterSelection(bookings.selectShowtime(userId, currentHoldId(request), form, true),
+                form, request, flash, schedule);
+    }
+
+    private String afterSelection(BookingService.ShowtimeSelectionResult result, SelectShowtimeRequest form,
+                                  HttpServletRequest request, RedirectAttributes flash, String failure) {
         if (result.status() == BookingService.Status.PAYMENT_PENDING) {
             return resumePayment(result.holdId(), result.paymentReference(), result.message(), request, flash);
         }
         if (result.status() != BookingService.Status.SUCCESS) {
             flash.addFlashAttribute("alertError", result.message());
-            return requireFuture ? "redirect:/booking"
-                    : "redirect:/booking/select-showtime?movieId=" + form.getMovieId();
+            return failure;
         }
         request.getSession().setAttribute(HOLD_ID, result.holdId().toString());
         request.getSession().setAttribute("SelectedShowtimeId", result.showtimeId());
@@ -340,7 +472,9 @@ public class BookingController {
         return "redirect:/booking/payment";
     }
 
-    private String requireLogin(RedirectAttributes flash) {
+    /** Only ids are kept, in the session; no seats are held and no countdown starts before signing in. */
+    private String requireLogin(int movieId, Integer showtimeId, HttpServletRequest request, RedirectAttributes flash) {
+        flash.addAttribute("selection", BookingSession.remember(request, movieId, showtimeId));
         flash.addFlashAttribute("alertError", "Vui lòng đăng nhập hoặc đăng ký tài khoản trước khi đặt vé.");
         return "redirect:/account/login";
     }
@@ -355,16 +489,9 @@ public class BookingController {
         return ResponseEntity.status(code).body(Map.of("message", message == null ? "Yêu cầu không hợp lệ." : message));
     }
 
-    private Integer currentUserId(HttpServletRequest request) {
-        var session = request.getSession(false);
-        return session != null && session.getAttribute("UserID") instanceof Integer id ? id : null;
-    }
+    private Integer currentUserId(HttpServletRequest request) { return BookingSession.userId(request); }
 
-    private UUID currentHoldId(HttpServletRequest request) {
-        String value = sessionString(request, HOLD_ID);
-        try { return value == null ? null : UUID.fromString(value); }
-        catch (IllegalArgumentException exception) { return null; }
-    }
+    private UUID currentHoldId(HttpServletRequest request) { return BookingSession.holdId(request); }
 
     private String sessionString(HttpServletRequest request, String key) {
         var session = request.getSession(false);
@@ -373,8 +500,7 @@ public class BookingController {
     }
 
     private void clearBookingSession(HttpServletRequest request) {
-        var session = request.getSession(false);
-        if (session != null) BOOKING_SESSION_KEYS.forEach(session::removeAttribute);
+        BookingSession.clearBooking(request.getSession(false));
     }
 
     private boolean isDevelopment() {

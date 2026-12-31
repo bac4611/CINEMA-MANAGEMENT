@@ -16,7 +16,12 @@
             </form>
         </div>
 
+        <div class="auth-info-panel" th:if="${bookingSelection != null}">
+            <p>Sau khi đăng nhập, bạn sẽ tiếp tục đặt vé với phim hoặc suất chiếu vừa chọn.</p>
+        </div>
+
         <form class="auth-form" th:action="@{/account/login}" th:object="${login}" method="post">
+            <input type="hidden" name="selection" th:if="${bookingSelection != null}" th:value="${bookingSelection}">
             <div class="auth-validation-summary" th:if="${#fields.hasGlobalErrors()}">
                 <p th:each="error : ${#fields.globalErrors()}" th:text="${error}">Đăng nhập thất bại</p>
             </div>
@@ -50,6 +55,7 @@
             <div class="auth-divider"><span>hoặc</span></div>
             <form th:action="@{/google-auth/login}" method="post">
                 <input type="hidden" name="returnUrl" th:value="${param.ReturnUrl != null ? param.ReturnUrl[0] : ''}">
+                <input type="hidden" name="selection" th:if="${bookingSelection != null}" th:value="${bookingSelection}">
                 <button type="submit" class="btn-google">
                     <img class="btn-google-logo" th:src="@{/images/common/google.svg}" alt="" width="20" height="20" aria-hidden="true">
                     <span>Đăng nhập với Google</span>

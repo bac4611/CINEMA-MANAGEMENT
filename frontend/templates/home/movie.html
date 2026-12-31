@@ -111,6 +111,7 @@
       </nav>
     </div>
   </section>
+  <th:block th:if="${session.UserRole == 'KhachHang'}" th:insert="~{fragments/pending-payment :: notice}"></th:block>
 </main>
 <script defer th:src="@{/js/catalog-images.js}"></script>
 <script>
@@ -165,5 +166,6 @@ document.addEventListener('DOMContentLoaded', () => {
   start();
 });
 </script>
+<script th:if="${session.UserRole == 'KhachHang'}" th:src="@{/js/pending-payment.js}" defer></script>
 </body>
 </html>

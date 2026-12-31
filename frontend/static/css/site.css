@@ -805,3 +805,17 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 .cosmos-notice__close:hover {background:#ffffff18;}
 .cosmos-notice__close:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
 @media(max-width:600px){.cosmos-notices{top:16px;right:16px;}}
+
+/* Reminder of an unpaid order. It lies over the page, so showing it moves nothing. */
+.pending-notice {position:fixed;left:24px;bottom:24px;z-index:900;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:14px;width:min(500px,calc(100vw - 32px));padding:14px 14px 14px 18px;border:1px solid #8b5e3c;border-left-width:4px;border-radius:10px;background:#211f1e;color:#f4e8df;box-shadow:0 12px 36px #0007;font-size:14px;line-height:1.5;}
+.pending-notice[hidden] {display:none;}
+.pending-notice__copy {display:grid;min-width:0;}
+.pending-notice__copy strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pending-notice__copy span {color:#bcaea5;}
+.pending-notice__copy b {color:#f4bb92;font-variant-numeric:tabular-nums;}
+.pending-notice form {margin:0;}
+.pending-notice form button {min-height:40px;padding:0 16px;border:0;border-radius:8px;background:#f4bb92;color:#2a180c;font-weight:700;white-space:nowrap;}
+.pending-notice__close {width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;font:400 24px/1 sans-serif;}
+.pending-notice__close:hover {background:#ffffff18;}
+.pending-notice button:focus-visible {outline:2px solid #fff;outline-offset:2px;}
+@media(max-width:600px){.pending-notice{left:16px;bottom:96px;grid-template-columns:minmax(0,1fr) 28px;}.pending-notice form{grid-column:1/-1;grid-row:2;}.pending-notice form button{width:100%;}}

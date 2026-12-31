@@ -68,7 +68,9 @@ class BookingSessionHttpIntegrationTests {
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(302, post.statusCode(), "Valid CSRF must reach the existing login check");
-            assertTrue(post.headers().firstValue("Location").orElseThrow().endsWith("/account/login"));
+            var login = URI.create(post.headers().firstValue("Location").orElseThrow());
+            assertEquals("/account/login", login.getPath());
+            assertTrue(login.getQuery().matches("selection=[a-f0-9-]+"));
             verify(bookings, never()).selectShowtime(anyInt(), any(), any(), anyBoolean());
         }
     }

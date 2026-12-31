@@ -130,7 +130,8 @@ class RoutingIntegrationTests {
     void missingBookingSessionUsesTheExistingCanonicalRecoveryDestination(String path, String destination) throws Exception {
         mvc.perform(get(path).param("movieId", "17").param("bookingId", "17")
                         .with(user("customer").roles("KhachHang")))
-                .andExpect(status().isFound()).andExpect(redirectedUrl(destination));
+                .andExpect(status().isFound()).andExpect(path.equals("/booking/select-showtime")
+                        ? redirectedUrlPattern(destination + "?selection=*") : redirectedUrl(destination));
     }
 
     @Test

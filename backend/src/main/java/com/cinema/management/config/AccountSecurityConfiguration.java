@@ -64,6 +64,8 @@ public class AccountSecurityConfiguration {
                                 "/Home/add-review", "/home/add-review")
                         .hasRole("KhachHang")
                         .requestMatchers(
+                                "/booking/resume-payment", "/booking/cancel-payment",
+                                "/booking/seat-events", "/booking/seat-snapshot", "/booking/continue",
                                 "/Booking/CompleteDevPayment", "/booking/CompleteDevPayment",
                                 "/Booking/complete-dev-payment", "/booking/complete-dev-payment",
                                 "/Booking/PaymentStatus", "/booking/PaymentStatus",

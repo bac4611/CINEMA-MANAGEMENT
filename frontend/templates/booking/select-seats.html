@@ -27,7 +27,11 @@
             <p><span th:text="|${#strings.substring(b.selectedDate,8,10)}/${#strings.substring(b.selectedDate,5,7)}/${#strings.substring(b.selectedDate,0,4)}, ${b.selectedTime}, ${b.cinemaFormat}. Chọn tối đa 5 ghế.|"></span><span th:if="${!#strings.isEmpty(b.offerCode)}" th:text="| Ưu đãi ${b.offerCode}.|"></span></p>
         </div>
         <p class="seat-alert" th:if="${alertError}" th:text="${alertError}" role="alert"></p>
-        <form th:action="@{/booking/select-seats}" method="post" id="seatForm" th:attr="data-hold-url=@{/booking/hold-seat}">
+        <p class="seat-live" role="status" id="seatLive">Đang đồng bộ trạng thái ghế</p>
+        <form th:action="@{/booking/select-seats}" method="post" id="seatForm"
+              th:attr="data-hold-url=@{/booking/hold-seat},data-showtime-id=${b.showtimeId},
+                       data-events-url=@{/booking/seat-events(showtimeId=${b.showtimeId})},
+                       data-snapshot-url=@{/booking/seat-snapshot(showtimeId=${b.showtimeId})}">
             <div class="seat-layout">
                 <section class="card seat-map" aria-label="Sơ đồ ghế">
                     <div class="seat-map__scroll">
@@ -38,7 +42,7 @@
                                 <div class="seat-line__seats">
                                     <button type="button" th:each="seat : ${row.value}" class="seat-btn"
                                             th:with="kind=${seat.seatType == 'Couple' ? 'ghế đôi' : (seat.seatType == 'VIP' ? 'VIP' : 'thường')}"
-                                            th:classappend="|${#strings.toLowerCase(seat.seatType)} ${seat.occupied ? 'occupied' : ''} ${seat.selected ? 'selected' : ''}|"
+                                            th:classappend="|${#strings.toLowerCase(seat.seatType)} ${seat.occupied ? 'occupied' : ''} ${seat.heldByOther ? 'held' : ''} ${seat.selected ? 'selected' : ''}|"
                                             th:disabled="${seat.occupied}"
                                             th:attr="data-seat-id=${seat.seatId},data-seat-code=${seat.seatCode},data-price=${seat.price},data-seat-kind=${kind},aria-label=|Ghế ${seat.seatCode}, ${kind}|,aria-pressed=${seat.selected}"
                                             th:text="${#strings.substring(seat.seatCode,1)}"></button>
@@ -52,6 +56,7 @@
                         <li th:if="${b.seatChoices.^[seatType == 'VIP'] != null}"><i class="vip"></i><span th:text="|VIP ${#numbers.formatDecimal(b.vipTicketPrice,0,'POINT',0,'COMMA')} ₫|"></span></li>
                         <li th:if="${b.seatChoices.^[seatType == 'Couple'] != null}"><i class="couple"></i><span th:text="|Ghế đôi ${#numbers.formatDecimal(b.sweetboxTicketPrice,0,'POINT',0,'COMMA')} ₫|"></span></li>
                         <li><i class="selected"></i>Đang chọn</li>
+                        <li><i class="held"></i>Đang được giữ</li>
                         <li><i class="occupied"></i>Đã bán</li>
                     </ul>
                 </section>

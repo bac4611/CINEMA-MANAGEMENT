@@ -7,6 +7,8 @@ import com.cinema.management.service.payment.UnmatchedPaymentService;
 import com.cinema.management.model.dto.request.ConcessionRequest;
 import com.cinema.management.model.dto.request.SePayWebhookRequest;
 import com.cinema.management.model.dto.request.SelectShowtimeRequest;
+import com.cinema.management.model.dto.response.PendingPaymentResponse;
+import com.cinema.management.model.dto.response.SeatStates;
 import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
@@ -19,6 +21,7 @@ import com.cinema.management.repository.booking.projection.ConcessionData;
 import com.cinema.management.repository.booking.projection.HeldSeatData;
 import com.cinema.management.repository.booking.projection.HoldSeatCount;
 import com.cinema.management.repository.booking.projection.SeatCheckData;
+import com.cinema.management.repository.booking.projection.SeatHolderData;
 import com.cinema.management.repository.movie.MovieCastRepository;
 import com.cinema.management.repository.movie.MovieDirectorRepository;
 import com.cinema.management.repository.movie.MovieRepository;
@@ -31,7 +34,10 @@ import com.cinema.management.repository.theater.projection.ShowtimeSelectionData
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.env.Environment;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,6 +86,8 @@ public class DefaultBookingService implements BookingService {
     private final ShowtimeCache scheduleCache;
     private final EntityManager entities;
     private final UnmatchedPaymentService unmatchedPayments;
+    private final ApplicationEventPublisher events;
+    private final MeterRegistry meters;
 
     public DefaultBookingService(UserRepository users, MovieRepository movies,
                                  MovieCastRepository movieCasts, MovieDirectorRepository movieDirectors,
@@ -92,7 +100,8 @@ public class DefaultBookingService implements BookingService {
                                  PaymentMethodRepository paymentMethods, PaymentRepository payments,
                                  ObjectMapper json, Environment environment,
                                  SeatLayoutCache seatLayouts, ShowtimeCache scheduleCache,
-                                 EntityManager entities, UnmatchedPaymentService unmatchedPayments) {
+                                 EntityManager entities, UnmatchedPaymentService unmatchedPayments,
+                                 ApplicationEventPublisher events, MeterRegistry meters) {
         this.users = users;
         this.movies = movies;
         this.movieCasts = movieCasts;
@@ -115,6 +124,8 @@ public class DefaultBookingService implements BookingService {
         this.scheduleCache = scheduleCache;
         this.entities = entities;
         this.unmatchedPayments = unmatchedPayments;
+        this.events = events;
+        this.meters = meters;
     }
 
     @Override
@@ -202,6 +213,10 @@ public class DefaultBookingService implements BookingService {
             return new ShowtimePageResult(Status.NOT_FOUND, null, null, null, "Không tìm thấy phim.");
         }
         BookingHold current = currentHoldId == null ? null : holds.findByIdForUpdate(currentHoldId).orElse(null);
+        if (current != null && !ownedBy(current, userId)) current = null;
+        if (isActive(current) && "Processing".equals(current.getStatus())) {
+            return new ShowtimePageResult(Status.PROCESSING, null, null, null, "Đang xử lý thanh toán. Vui lòng đợi xác nhận.");
+        }
         if (isActive(current) && "PaymentPending".equals(current.getStatus())) {
             String reference = findPendingPaymentReference(currentHoldId, userId).orElse(null);
             if (reference != null) {
@@ -216,6 +231,9 @@ public class DefaultBookingService implements BookingService {
         if (current == null) {
             BookingHold paying = releaseOtherHolds(userId);
             if (paying != null) {
+                if ("Processing".equals(paying.getStatus())) {
+                    return new ShowtimePageResult(Status.PROCESSING, null, null, null, "Đang xử lý thanh toán. Vui lòng đợi xác nhận.");
+                }
                 return new ShowtimePageResult(Status.PAYMENT_PENDING, null, paying.getBookingHoldId(),
                         findPendingPaymentReference(paying.getBookingHoldId(), userId).orElseThrow(), OTHER_PAYMENT_MESSAGE);
             }
@@ -251,6 +269,10 @@ public class DefaultBookingService implements BookingService {
             return selection(Status.INVALID, currentHoldId, request, null, "Suất chiếu không tồn tại hoặc đã bắt đầu.");
         }
         BookingHold hold = currentHoldId == null ? null : holds.findByIdForUpdate(currentHoldId).orElse(null);
+        if (hold != null && !ownedBy(hold, userId)) hold = null;
+        if (isActive(hold) && "Processing".equals(hold.getStatus())) {
+            return selection(Status.PROCESSING, currentHoldId, request, null, "Đang xử lý thanh toán. Vui lòng đợi xác nhận.");
+        }
         if (isActive(hold) && "PaymentPending".equals(hold.getStatus())) {
             String reference = findPendingPaymentReference(currentHoldId, userId).orElse(null);
             if (reference != null) {
@@ -266,6 +288,9 @@ public class DefaultBookingService implements BookingService {
         if (hold == null) {
             BookingHold paying = releaseOtherHolds(userId);
             if (paying != null) {
+                if ("Processing".equals(paying.getStatus())) {
+                    return selection(Status.PROCESSING, currentHoldId, request, null, "Đang xử lý thanh toán. Vui lòng đợi xác nhận.");
+                }
                 return new ShowtimeSelectionResult(Status.PAYMENT_PENDING, paying.getBookingHoldId(), request.getMovieId(),
                         request.getShowtimeId(), null, null, null,
                         findPendingPaymentReference(paying.getBookingHoldId(), userId).orElseThrow(), OTHER_PAYMENT_MESSAGE);
@@ -278,11 +303,34 @@ public class DefaultBookingService implements BookingService {
         }
         if (hold.getShowtime() != null && !hold.getShowtime().getShowtimeId().equals(showtime.showtimeId())) {
             clearHeldResources(hold);
+            seatsChanged(hold, true);
         }
         hold.setShowtime(showtimes.getReferenceById(showtime.showtimeId()));
         // New holds are already persisted; existing holds are managed. The transaction
         // commits and flushes before the controller receives this result.
         return selection(Status.SUCCESS, hold.getBookingHoldId(), request, showtime, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isSoldOut(int userId, int showtimeId) {
+        Instant now = Instant.now();
+        return seatHolds.countFreeSeats(showtimeId, userId, now) == 0 && showtimes.existsById(showtimeId)
+                && paymentIntents.findOpenReferencesByUserId(userId, now, Limit.of(1)).isEmpty();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<SeatWatch> findSeatWatch(UUID holdId) {
+        return Optional.ofNullable(holdId).flatMap(holds::findSeatWatch)
+                .filter(hold -> hold.showtimeId() != null && "Pending".equals(hold.status()) && isActive(hold.status(), hold.expiresAtUtc()))
+                .map(hold -> new SeatWatch(hold.showtimeId(), hold.userId(), hold.expiresAtUtc()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SeatHolderData> getSeatHolders(int showtimeId) {
+        return seatHolds.findSeatHolders(showtimeId, Instant.now());
     }
 
     @Override
@@ -364,13 +412,27 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional
     public SeatHoldResult updateSeat(UUID holdId, int seatId, boolean select) {
+        return updateSeat(holdId, seatId, select, null, null);
+    }
+
+    @Override
+    @Transactional
+    public SeatHoldResult updateSeat(UUID holdId, int seatId, boolean select, Integer userId, Integer expectedShowtime) {
         BookingHold hold = mutableHoldForUpdate(holdId);
         if (hold == null || hold.getShowtime() == null) {
             return new SeatHoldResult(Status.EXPIRED, false, "Phiên giữ chỗ đã hết hạn.");
         }
         Integer showtimeId = hold.getShowtime().getShowtimeId();
+        // A different tab can change the screening between the controller check and taking the row lock.
+        if (userId != null && !ownedBy(hold, userId)) {
+            return new SeatHoldResult(Status.UNAUTHORIZED, false, "Phiên giữ chỗ không thuộc tài khoản này.");
+        }
+        if (expectedShowtime != null && !expectedShowtime.equals(showtimeId)) {
+            return new SeatHoldResult(Status.EXPIRED, false, "Bạn đã đổi suất chiếu ở một tab khác.");
+        }
         if (!select) {
             seatHolds.deleteSeat(holdId, showtimeId, seatId);
+            seatsChanged(hold, false);
             return new SeatHoldResult(Status.SUCCESS, false, null);
         }
         Showtime showtime = showtimes.findByIdForUpdate(showtimeId).orElse(null);
@@ -389,7 +451,7 @@ public class DefaultBookingService implements BookingService {
             BookingHold blocking = isActive(seat.holderStatus(), seat.holderExpiresAtUtc()) ? null
                     : holds.findByIdForUpdate(seat.holderId()).orElse(null);
             if (blocking == null || isActive(blocking)) {
-                return new SeatHoldResult(Status.CONFLICT, false, "Ghế vừa được người khác giữ.");
+                return seatConflict("Ghế vừa được người khác giữ.");
             }
             releaseHold(blocking, "Expired");
         }
@@ -397,7 +459,7 @@ public class DefaultBookingService implements BookingService {
             return new SeatHoldResult(Status.INVALID, false, "Chỉ được chọn tối đa 5 ghế.");
         }
         if (seat.ticketsSold() > 0) {
-            return new SeatHoldResult(Status.CONFLICT, false, "Ghế đã được bán.");
+            return seatConflict("Ghế đã được bán.");
         }
         BigDecimal multiplier = seat.multiplier() == null ? BigDecimal.ONE : seat.multiplier();
         BookingSeatHold newHold = new BookingSeatHold();
@@ -408,7 +470,19 @@ public class DefaultBookingService implements BookingService {
         newHold.setHeldAtUtc(Instant.now());
         // save() would first query for a row that was just checked to be absent.
         entities.persist(newHold);
+        seatsChanged(hold, false);
         return new SeatHoldResult(Status.SUCCESS, true, null);
+    }
+
+    private SeatHoldResult seatConflict(String message) {
+        meters.counter("cinema.seat.conflicts").increment();
+        return new SeatHoldResult(Status.CONFLICT, false, message);
+    }
+
+    /** Sent only if this transaction commits. */
+    private void seatsChanged(BookingHold hold, boolean ended) {
+        if (hold.getShowtime() == null) return;
+        events.publishEvent(new SeatsChanged(hold.getShowtime().getShowtimeId(), ended ? hold.getBookingHoldId() : null));
     }
 
     @Override
@@ -535,28 +609,49 @@ public class DefaultBookingService implements BookingService {
         intent.setCreatedAtUtc(Instant.now());
         intent.setExpiresAtUtc(hold.getExpiresAtUtc());
         paymentIntents.saveAndFlush(intent);
+        seatsChanged(hold, true);
         return new PaymentIntentResult(Status.SUCCESS, reference, hold.getExpiresAtUtc(), null);
     }
 
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public PaymentViewResult getPaymentPage(int userId, String paymentReference) {
-        PaymentIntent intent = paymentIntents.findPaymentPageByReferenceAndUserId(paymentReference, userId).orElse(null);
-        if (intent == null) {
+        var state = paymentIntents.findPaymentPageByReferenceAndUserId(paymentReference, userId).orElse(null);
+        if (state == null) {
             return new PaymentViewResult(Status.NOT_FOUND, null, null, "Phiên thanh toán không tồn tại.");
         }
+        PaymentIntent intent = state.getIntent();
         if ("Success".equals(intent.getStatus()) && intent.getBooking() != null) {
             return new PaymentViewResult(Status.SUCCESS, null, intent.getBooking().getBookingId(), null);
         }
-        if (!intent.getExpiresAtUtc().isAfter(Instant.now())) {
+        BookingHold hold = intent.getBookingHold();
+        if (hold == null || !ownedBy(hold, userId)) {
+            return new PaymentViewResult(Status.INVALID, null, null, "Dữ liệu giữ chỗ không còn hợp lệ.");
+        }
+        if (processing(intent, hold) || ("Pending".equals(intent.getStatus()) && state.isUnderReview())) {
+            return new PaymentViewResult(Status.PROCESSING, null, null, "Đang xử lý giao dịch. Vui lòng không chuyển tiền lần nữa.");
+        }
+        if (!intent.getExpiresAtUtc().isAfter(Instant.now()) || !hold.getExpiresAtUtc().isAfter(Instant.now())) {
             expireIntent(intent);
             return new PaymentViewResult(Status.EXPIRED, null, null, "Phiên thanh toán đã hết hạn.");
         }
-        BookingHold hold = intent.getBookingHold();
-        if (hold == null || !"PaymentPending".equals(hold.getStatus())) {
+        if (!"Pending".equals(intent.getStatus()) || !"PaymentPending".equals(hold.getStatus())) {
             return new PaymentViewResult(Status.INVALID, null, null, "Dữ liệu giữ chỗ không còn hợp lệ.");
         }
         return new PaymentViewResult(Status.SUCCESS, paymentPage(intent, hold), null, null);
+    }
+
+    private static boolean ownedBy(BookingHold hold, int userId) {
+        return hold != null && hold.getUser() != null && hold.getUser().getUserId() == userId;
+    }
+
+    private static boolean processing(PaymentIntent intent, BookingHold hold) {
+        return "Processing".equals(intent.getStatus()) || "Processing".equals(hold.getStatus());
+    }
+
+    private static Instant earlierExpiry(PaymentIntent intent, BookingHold hold) {
+        return intent.getExpiresAtUtc().isBefore(hold.getExpiresAtUtc())
+                ? intent.getExpiresAtUtc() : hold.getExpiresAtUtc();
     }
 
     @Override
@@ -615,9 +710,13 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public PaymentStatusResult getPaymentStatus(int userId, String paymentReference) {
-        PaymentIntent intent = paymentIntents.findByPaymentReferenceAndUserUserId(paymentReference, userId).orElse(null);
-        if (intent == null) {
+        var state = paymentIntents.findPaymentState(paymentReference, userId).orElse(null);
+        if (state == null) {
             return new PaymentStatusResult(Status.NOT_FOUND, null);
+        }
+        PaymentIntent intent = state.getIntent();
+        if ("Processing".equals(intent.getStatus()) || ("Pending".equals(intent.getStatus()) && state.isUnderReview())) {
+            return new PaymentStatusResult(Status.PROCESSING, null);
         }
         if ("Pending".equals(intent.getStatus()) && !intent.getExpiresAtUtc().isAfter(Instant.now())) {
             expireIntent(intent);
@@ -647,10 +746,111 @@ public class DefaultBookingService implements BookingService {
     }
 
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
-    public void cancelHold(UUID holdId) {
-        BookingHold hold = holdId == null ? null : holds.findByIdForUpdate(holdId).orElse(null);
-        if (hold != null) releaseHold(hold, "Cancelled");
+    @Transactional(readOnly = true)
+    public Optional<PendingPaymentResponse> findPendingPayment(int userId) {
+        return paymentIntents.findOpenByUserId(userId, Instant.now(), Limit.of(1)).stream().findFirst().map(intent -> {
+            PaymentPageViewModel page = paymentPage(intent, intent.getBookingHold());
+            return new PendingPaymentResponse(page.getPaymentReference(), page.getMovieTitle(), page.getPosterUrl(),
+                    page.getSelectedDate(), page.getSelectedTime(), page.getRoomName(), page.getCinemaFormat(),
+                    page.getSelectedSeats(), page.getConcessions().stream()
+                            .map(item -> new PendingPaymentResponse.Item(item.getName(), item.getSelectedQuantity())).toList(),
+                    page.getTotalAmount(), Math.max(0, Duration.between(Instant.now(), page.getExpiresAtUtc()).toMillis()),
+                    processing(intent, intent.getBookingHold()) || unmatchedPayments.isUnderReview(intent.getPaymentIntentId()));
+        });
+    }
+
+    /**
+     * Locks the payment first, like the bank's notification does: whichever comes second waits and then sees what the
+     * other one did. The default isolation level keeps the earlier, unlocked reads from blocking that notification.
+     */
+    @Override
+    @Transactional
+    public ResumeResult resumePayment(int userId, String paymentReference) {
+        ResumeResult result = resume(userId, paymentReference);
+        meters.counter("cinema.payment.resumed", "result", result.bookingId() != null ? "paid"
+                : result.status() == Status.SUCCESS ? "resumed" : result.status() == Status.EXPIRED ? "expired" : "refused")
+                .increment();
+        return result;
+    }
+
+    private ResumeResult resume(int userId, String paymentReference) {
+        String reference = hasText(paymentReference) ? paymentReference
+                : paymentIntents.findOpenReferencesByUserId(userId, Instant.now(), Limit.of(1)).stream()
+                        .findFirst().orElse(null);
+        PaymentIntent intent = lockOwnPayment(userId, reference);
+        if (intent == null) {
+            return new ResumeResult(Status.NOT_FOUND, null, null, null, "Không tìm thấy đơn chờ thanh toán.");
+        }
+        if ("Success".equals(intent.getStatus()) && intent.getBooking() != null) {
+            return new ResumeResult(Status.SUCCESS, null, reference, intent.getBooking().getBookingId(), null);
+        }
+        BookingHold hold = lockPaymentHold(intent, userId);
+        if (hold == null) return new ResumeResult(Status.NOT_FOUND, null, null, null, "Không tìm thấy đơn chờ thanh toán.");
+        if (processing(intent, hold) || unmatchedPayments.isUnderReview(intent.getPaymentIntentId())) {
+            return new ResumeResult(Status.PROCESSING, null, null, null, "Rạp đang kiểm tra giao dịch. Vui lòng không chuyển khoản lần nữa.");
+        }
+        if (!"Pending".equals(intent.getStatus()) || !earlierExpiry(intent, hold).isAfter(Instant.now())) {
+            expireIntent(intent);
+            return new ResumeResult(Status.EXPIRED, null, null, null,
+                    "Đơn này đã hết hạn hoặc đã hủy, ghế và combo đã được hoàn lại.");
+        }
+        if (!"PaymentPending".equals(hold.getStatus())) {
+            return new ResumeResult(Status.INVALID, null, null, null, "Dữ liệu giữ chỗ không còn hợp lệ.");
+        }
+        return new ResumeResult(Status.SUCCESS, hold.getBookingHoldId(), reference, null, null);
+    }
+
+    @Override
+    @Transactional
+    public CancelResult cancelPayment(int userId, String paymentReference) {
+        PaymentIntent intent = lockOwnPayment(userId, paymentReference);
+        if (intent == null) return new CancelResult(Status.NOT_FOUND, null, "Không tìm thấy đơn chờ thanh toán.");
+        if ("Success".equals(intent.getStatus()) && intent.getBooking() != null) {
+            return new CancelResult(Status.CONFLICT, intent.getBooking().getBookingId(),
+                    "Đơn đã được thanh toán nên không thể hủy.");
+        }
+        BookingHold hold = lockPaymentHold(intent, userId);
+        if (hold == null) return new CancelResult(Status.NOT_FOUND, null, "Không tìm thấy đơn chờ thanh toán.");
+        if (processing(intent, hold)) return new CancelResult(Status.CONFLICT, null, "Đơn đang xử lý thanh toán nên chưa thể hủy.");
+        if (!"Pending".equals(intent.getStatus()) || !"PaymentPending".equals(hold.getStatus())
+                || !earlierExpiry(intent, hold).isAfter(Instant.now())) {
+            expireIntent(intent);
+            return new CancelResult(Status.EXPIRED, null, "Đơn này đã hết hạn hoặc đã hủy.");
+        }
+        if (unmatchedPayments.isUnderReview(intent.getPaymentIntentId())) {
+            return new CancelResult(Status.CONFLICT, null,
+                    "Rạp đã nhận được một khoản chuyển cho đơn này và đang kiểm tra, nên chưa thể hủy đơn.");
+        }
+        releaseHold(hold, "Cancelled");
+        return new CancelResult(Status.SUCCESS, null, null);
+    }
+
+    @Override
+    @Transactional
+    public CancelResult cancelBooking(Integer userId, UUID holdId) {
+        if (holdId == null) return new CancelResult(Status.NOT_FOUND, null, null);
+        String reference = paymentIntents.findReferencesByHoldId(holdId, Limit.of(1)).stream().findFirst().orElse(null);
+        if (reference != null && userId != null) return cancelPayment(userId, reference);
+        BookingHold hold = holds.findByIdForUpdate(holdId).orElse(null);
+        if (userId == null || !ownedBy(hold, userId)) {
+            return new CancelResult(Status.NOT_FOUND, null, null);
+        }
+        if (!"Pending".equals(hold.getStatus())) {
+            return new CancelResult(Status.CONFLICT, null, "Trạng thái đơn vừa thay đổi. Vui lòng kiểm tra lại.");
+        }
+        releaseHold(hold, "Cancelled");
+        return new CancelResult(Status.SUCCESS, null, null);
+    }
+
+    private BookingHold lockPaymentHold(PaymentIntent intent, int userId) {
+        if (intent.getBookingHold() == null) return null;
+        return holds.findByIdForUpdate(intent.getBookingHold().getBookingHoldId())
+                .filter(hold -> ownedBy(hold, userId)).orElse(null);
+    }
+
+    private PaymentIntent lockOwnPayment(int userId, String paymentReference) {
+        return !hasText(paymentReference) ? null : paymentIntents.findByPaymentReferenceForUpdate(paymentReference)
+                .filter(intent -> intent.getUser().getUserId() == userId).orElse(null);
     }
 
     @Override
@@ -740,6 +940,7 @@ public class DefaultBookingService implements BookingService {
         hold.setStatus("Completed"); holds.save(hold);
         seatHolds.deleteByBookingHoldId(hold.getBookingHoldId());
         comboHolds.deleteByBookingHoldId(hold.getBookingHoldId());
+        seatsChanged(hold, true);
         return completion(Status.SUCCESS, booking.getBookingId(), null);
     }
 
@@ -754,7 +955,11 @@ public class DefaultBookingService implements BookingService {
         List<SeatLayoutData> layout = seatLayouts.getLayout(showtime.getRoom().getRoomId());
         List<SeatLayoutData> roomSeats = layout.stream().filter(row -> row.seatId() != null)
                 .sorted(Comparator.comparing(SeatLayoutData::seatCode)).toList();
-        Set<Integer> occupied = seatHolds.findOccupiedSeatIds(showtime.getShowtimeId(), hold.getBookingHoldId());
+        SeatStates states = SeatStates.of(seatHolds.findSeatHolders(showtime.getShowtimeId(), Instant.now()),
+                hold.getBookingHoldId());
+        Set<Integer> held = new HashSet<>(states.held());
+        Set<Integer> occupied = new HashSet<>(states.sold());
+        occupied.addAll(held);
         Map<String, BigDecimal> multipliers = new HashMap<>();
         layout.stream().filter(row -> row.seatId() == null)
                 .forEach(row -> multipliers.put(row.seatType(), row.multiplier()));
@@ -775,7 +980,7 @@ public class DefaultBookingService implements BookingService {
         model.setSeatChoices(roomSeats.stream().map(seat -> {
             SeatChoiceViewModel choice = new SeatChoiceViewModel(); choice.setSeatId(seat.seatId());
             choice.setSeatCode(seat.seatCode()); choice.setSeatType(seat.seatType());
-            choice.setOccupied(occupied.contains(seat.seatId())); choice.setSelected(ownSeats.containsKey(seat.seatId()));
+            choice.setOccupied(occupied.contains(seat.seatId())); choice.setHeldByOther(held.contains(seat.seatId())); choice.setSelected(ownSeats.containsKey(seat.seatId()));
             choice.setPrice(ownSeats.containsKey(seat.seatId()) ? ownSeats.get(seat.seatId()).getUnitPrice()
                     : showtime.getBasePrice().multiply(multipliers.getOrDefault(seat.seatType(), BigDecimal.ONE)));
             return choice;
@@ -792,6 +997,7 @@ public class DefaultBookingService implements BookingService {
         model.setSelectedDate(hold.getShowtime().getDate().toString());
         model.setSelectedTime(hold.getShowtime().getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
         model.setCinemaFormat(presentationFormat(hold.getShowtime()));
+        model.setRoomName(hold.getShowtime().getRoom().getRoomName());
         model.setSelectedSeats(heldSeats.stream().map(HeldSeatData::seatCode).sorted().toList());
         model.setConcessions(heldCombos.stream().map(value -> {
             ConcessionItemViewModel item = new ConcessionItemViewModel(); item.setId(value.comboId());
@@ -804,7 +1010,7 @@ public class DefaultBookingService implements BookingService {
                 .map(item -> item.unitPrice().multiply(BigDecimal.valueOf(item.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         model.setTotalAmount(intent.getExpectedAmount()); model.setQrImageUrl(qrUrl(intent));
-        model.setExpiresAtUtc(intent.getExpiresAtUtc());
+        model.setExpiresAtUtc(earlierExpiry(intent, hold));
         model.setShowDevelopmentPaymentButton(Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(profile -> profile.equalsIgnoreCase("dev") || profile.equalsIgnoreCase("development")));
         return model;
@@ -829,6 +1035,7 @@ public class DefaultBookingService implements BookingService {
             intent.setStatus("Expired"); intent.setExpiresAtUtc(Instant.now()); paymentIntents.save(intent);
         });
         hold.setStatus(status); holds.save(hold);
+        seatsChanged(hold, true);
     }
 
     private void clearHeldResources(BookingHold hold) {
@@ -854,7 +1061,7 @@ public class DefaultBookingService implements BookingService {
     private BookingHold releaseOtherHolds(int userId) {
         List<BookingHold> others = holds.findActiveByUserIdForUpdate(userId, Instant.now());
         for (BookingHold other : others) {
-            if ("PaymentPending".equals(other.getStatus())) return other;
+            if ("PaymentPending".equals(other.getStatus()) || "Processing".equals(other.getStatus())) return other;
         }
         others.forEach(other -> releaseHold(other, "Cancelled"));
         return null;

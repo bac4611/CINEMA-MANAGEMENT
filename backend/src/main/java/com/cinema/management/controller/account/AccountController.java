@@ -9,6 +9,7 @@ import com.cinema.management.service.account.AccountService;
 import com.cinema.management.service.account.EmailChangeService;
 import com.cinema.management.service.authentication.AccountTurnstile;
 import com.cinema.management.service.authentication.UserSignInService;
+import com.cinema.management.service.booking.BookingSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -60,6 +61,13 @@ public class AccountController {
         return turnstile.siteKey();
     }
 
+    /** The movie or showtime picked before signing in, if this session still has one. */
+    @ModelAttribute("bookingSelection")
+    public String bookingSelection(HttpServletRequest request) {
+        return BookingSession.findSelection(request, request.getParameter("selection"))
+                .map(BookingSession.PendingBookingSelection::key).orElse(null);
+    }
+
     @GetMapping("/account/login")
     public String login(Model model) {
         model.addAttribute("login", new LoginRequest());
@@ -102,10 +110,22 @@ public class AccountController {
         }
         signIn.signIn(request, response, result.user(), form.isRememberMe());
         flash.addFlashAttribute("alertSuccess", "Đăng nhập thành công! Xin chào " + result.user().getFullName());
+        // Only the key of a server-side selection comes from the form, never an address to go to.
         return switch (result.user().getRole()) {
-            case "Admin" -> "redirect:/admin";
-            case "Staff" -> "redirect:/staff";
-            default -> "redirect:/home";
+            case "Admin" -> {
+                BookingSession.clearSelections(request.getSession());
+                yield "redirect:/admin";
+            }
+            case "Staff" -> {
+                BookingSession.clearSelections(request.getSession());
+                yield "redirect:/staff";
+            }
+            default -> {
+                String selection = request.getParameter("selection");
+                if (selection == null || !selection.matches("[0-9a-f]{8}")) yield "redirect:/home";
+                flash.addAttribute("selection", selection);
+                yield "redirect:/booking/continue";
+            }
         };
     }
 

@@ -5,21 +5,36 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import com.cinema.management.repository.theater.projection.IdCount;
 import com.cinema.management.repository.booking.projection.HeldSeatData;
+import com.cinema.management.repository.booking.projection.SeatHolderData;
+import java.time.Instant;
 
 import java.util.*;
 import java.util.UUID;
 
 public interface BookingSeatHoldRepository
         extends JpaRepository<BookingSeatHold, BookingSeatHold.Key> {
+    /** Every sold or actively held seat. The time comes from the application: the database clock may not be in UTC. */
     @Query("""
-            select t.seat.seatId from Ticket t where t.showtime.showtimeId = :showtimeId
-            union
-            select h.seatId from BookingSeatHold h
-            where h.showtimeId = :showtimeId and h.bookingHoldId <> :holdId
+            select new com.cinema.management.repository.booking.projection.SeatHolderData(
+                h.seatId, h.bookingHoldId, h.bookingHold.expiresAtUtc)
+            from BookingSeatHold h where h.showtimeId = :showtimeId
               and h.bookingHold.status in ('Pending', 'PaymentPending', 'Processing')
-              and h.bookingHold.expiresAtUtc > CURRENT_TIMESTAMP
+              and h.bookingHold.expiresAtUtc > :now
+            union all
+            select new com.cinema.management.repository.booking.projection.SeatHolderData(t.seat.seatId, null, null)
+            from Ticket t where t.showtime.showtimeId = :showtimeId
             """)
-    Set<Integer> findOccupiedSeatIds(@Param("showtimeId") Integer showtimeId, @Param("holdId") UUID holdId);
+    List<SeatHolderData> findSeatHolders(@Param("showtimeId") Integer showtimeId, @Param("now") Instant now);
+    /** Seats of the room that nobody has bought and no other customer is holding. */
+    @Query("""
+            select count(s) from Seat s, Showtime w where w.showtimeId = :showtimeId and s.room = w.room
+              and not exists (select 1 from Ticket t where t.showtime = w and t.seat = s)
+              and not exists (select 1 from BookingSeatHold h where h.showtimeId = :showtimeId and h.seatId = s.seatId
+                   and h.bookingHold.status in ('Pending', 'PaymentPending', 'Processing')
+                   and h.bookingHold.expiresAtUtc > :now
+                   and (h.bookingHold.user is null or h.bookingHold.user.userId <> :userId))
+            """)
+    long countFreeSeats(@Param("showtimeId") Integer showtimeId, @Param("userId") Integer userId, @Param("now") Instant now);
 
     @Query("""
             select new com.cinema.management.repository.booking.projection.HeldSeatData(

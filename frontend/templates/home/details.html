@@ -23,7 +23,7 @@
     <div th:each="offset : ${#numbers.sequence(0,6)}" th:with="date=${today.plusDays(offset)}" class="showtimes-times" role="tabpanel"
          th:id="|showtimes-${offset}|" th:attr="data-date=${date},aria-labelledby=|date-${offset}|" th:hidden="${offset != 0}">
       <div class="showtimes-times__grid">
-        <a th:each="showtime : ${m.showtimes}" th:if="${showtime.date == date.toString()}" class="showtimes-time-card" th:href="@{/booking/select-showtime(movieId=${m.movieId})}"
+        <a th:each="showtime : ${m.showtimes}" th:if="${showtime.date == date.toString()}" class="showtimes-time-card" rel="nofollow" th:href="@{/booking/select-showtime(movieId=${m.movieId},showtimeId=${showtime.showtimeId})}"
            th:title="|${showtime.format} · ${showtime.roomName}|"><span class="showtimes-time-card__time" th:text="${showtime.time}"></span></a>
       </div>
       <div class="showtimes-empty showtimes-empty--panel" hidden><p>Chưa có suất chiếu trong ngày này.</p></div>

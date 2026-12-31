@@ -303,3 +303,39 @@ If the proxy is containerized, use a private shared network instead of its own
 in the VPS `.env`, and configure Google OAuth callbacks to your actual HTTPS
 domain. No domain, certificate, VPS address, SQL Server host, or credentials
 have been assumed.
+
+## Live seats and payment recovery
+
+Compose passes `SEAT_EVENTS_REDIS_ENABLED` (default `true`) through the application
+env file. Instances serving the same database should share a Redis service and
+`CINEMA_CACHE_REDIS_PREFIX`. The Pub/Sub channel uses that prefix followed by
+`seats` and only carries a showtime ID after commit. No new public port or schema
+migration is required. Use session affinity when running more than one instance
+with local HTTP sessions. Redis Pub/Sub does not replicate login sessions.
+
+Keep the existing host and forwarding rules. For the authenticated
+`GET /booking/seat-events` stream, the app sends `X-Accel-Buffering: no`.
+If Nginx buffers events, use these directives in the location proxying that
+route, retaining the upstream and trusted headers. Validate with `nginx -t`
+before reloading. Bypass shared caches for `/booking/*` and `/account/*`.
+
+```nginx
+proxy_http_version 1.1;
+proxy_buffering off;
+proxy_cache off;
+proxy_read_timeout 75s;
+gzip off;
+```
+
+In two browser profiles, sign in as different customers for the same showtime.
+Check that holding and releasing a seat updates the other window. In the network
+panel, look for `seats` events on the stream, including a refresh every 15 seconds.
+If streaming is unavailable, the browser retries with backoff and requests
+`/booking/seat-snapshot` periodically. Watch `cinema.seats.connections`,
+`cinema.seats.reconnects` and `cinema.seats.redis.errors` in Micrometer.
+
+For payment recovery, close the QR page and sign back in with the same account
+in a new profile. Check the same payment reference, total and original expiry.
+Cancel a test order and confirm the other window can select the released seats.
+For login recovery, pick a showtime while signed out and verify the same movie,
+showtime and room after login. The selection is scoped to that browser session.

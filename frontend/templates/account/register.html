@@ -45,6 +45,7 @@
         </form>
         <th:block th:if="${googleLoginEnabled}"><div class="auth-divider"><span>hoặc</span></div>
             <form th:action="@{/google-auth/login}" method="post">
+                <input type="hidden" name="selection" th:if="${bookingSelection != null}" th:value="${bookingSelection}">
                 <button type="submit" class="btn-google">
                     <img class="btn-google-logo" th:src="@{/images/common/google.svg}" alt="" width="20" height="20" aria-hidden="true">
                     <span>Đăng nhập với Google</span>

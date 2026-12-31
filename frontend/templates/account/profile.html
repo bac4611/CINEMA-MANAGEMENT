@@ -26,6 +26,35 @@
         </aside>
 
         <div class="profile-board">
+            <section class="pending-order" id="pending-payment" aria-labelledby="pending-title" data-pending-payment="profile"
+                     th:if="${session.UserRole == 'KhachHang'}" th:attr="data-url=@{/booking/pending-payment}">
+                <span class="profile-kicker">Đặt vé</span>
+                <h2 id="pending-title">ĐƠN ĐANG CHỜ THANH TOÁN</h2>
+                <p class="pending-order__error" role="alert" th:if="${pendingPaymentError != null}" th:text="${pendingPaymentError}"></p>
+                <p class="profile-empty" data-pending-message role="status">Đang tải đơn chờ thanh toán…</p>
+                <button type="button" class="profile-secondary-button" data-pending-retry hidden>Tải lại</button>
+                <div class="pending-order__body" data-pending-body hidden>
+                    <img data-pending-poster alt="" width="96" height="144">
+                    <div class="pending-order__copy">
+                        <h3 data-pending-title></h3>
+                        <p data-pending-when></p>
+                        <dl>
+                            <div><dt>Ghế</dt><dd data-pending-seats></dd></div>
+                            <div data-pending-combo-row><dt>Combo</dt><dd data-pending-combos></dd></div>
+                            <div><dt>Tổng tiền</dt><dd data-pending-total></dd></div>
+                            <div><dt>Trạng thái</dt><dd data-pending-status></dd></div>
+                            <div><dt>Giữ ghế còn</dt><dd class="pending-order__time" data-pending-time></dd></div>
+                        </dl>
+                    </div>
+                    <div class="pending-order__actions">
+                        <form th:action="@{/booking/resume-payment}" method="post">
+                            <input type="hidden" name="paymentReference" data-pending-reference>
+                            <button type="submit" class="profile-primary-button">Tiếp tục thanh toán</button>
+                        </form>
+                        <button type="button" class="profile-secondary-button" data-pending-cancel data-open-modal="cancelOrderModal">Hủy đơn</button>
+                    </div>
+                </div>
+            </section>
             <section class="recent-ticket"><div class="recent-ticket__copy">
                 <div><span class="profile-kicker">Vé đặt gần đây</span>
                     <h2 th:if="${#lists.isEmpty(user.bookings)}">CHƯA CÓ VÉ MỚI</h2>
@@ -58,6 +87,20 @@
             </section>
         </div>
     </section>
+
+    <div class="profile-modal" id="cancelOrderModal" hidden role="dialog" aria-modal="true" aria-labelledby="cancel-order-title"><div class="profile-modal__dialog">
+        <div class="profile-modal__header"><div><span class="profile-kicker">Đơn chờ thanh toán</span><h2 id="cancel-order-title">Hủy đơn này?</h2></div>
+            <button type="button" class="profile-modal__close" data-close-modal aria-label="Đóng">×</button></div>
+        <form th:action="@{/booking/cancel-payment}" method="post">
+            <input type="hidden" name="paymentReference" data-pending-reference>
+            <div class="profile-modal__body">
+                <p>Ghế và combo sẽ được hoàn lại cho khách khác.</p>
+                <p><strong>Nếu bạn đã chuyển khoản, đừng hủy.</strong> Hãy bấm “Tiếp tục thanh toán” để xem ngân hàng đã xác nhận chưa.</p>
+            </div>
+            <div class="profile-modal__footer"><button type="button" class="profile-secondary-button" data-close-modal>Giữ đơn</button>
+                <button type="submit" class="profile-primary-button">Hủy đơn</button></div>
+        </form>
+    </div></div>
 
     <div class="profile-modal" id="editProfileModal" hidden><div class="profile-modal__dialog">
         <div class="profile-modal__header"><div><span class="profile-kicker">Tài khoản</span><h2>Chỉnh sửa thông tin</h2></div>
@@ -112,4 +155,5 @@ document.addEventListener('DOMContentLoaded', () => {
   if (/*[[${alertError != null}]]*/ false) document.getElementById('editProfileModal').hidden = false;
 });
 </script>
+<script th:if="${session.UserRole == 'KhachHang'}" th:src="@{/js/pending-payment.js}" defer></script>
 </body></html>

@@ -612,3 +612,60 @@
     brightness(97%)
     contrast(88%);
 }
+
+.pending-order {
+    border: 1px solid var(--profile-line-strong);
+    border-radius: 8px;
+    background: var(--profile-panel-strong);
+    padding: 25px;
+}
+
+.pending-order h2 {
+    margin: 0 0 18px;
+    font-family: "Archivo Narrow", Manrope, sans-serif;
+    font-size: clamp(1.6rem, 3.4vw, 2.2rem);
+    line-height: 1;
+}
+
+/* Wins over the display values below while the order is loading or gone. */
+.pending-order [hidden] { display: none; }
+.pending-order .profile-empty { margin: 0; }
+.pending-order [data-pending-retry] { margin-top: 14px; }
+
+.pending-order__error {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid rgba(240, 106, 117, .5);
+    border-radius: 6px;
+    background: rgba(82, 31, 37, .6);
+}
+
+.pending-order__body {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) 210px;
+    gap: 20px;
+    align-items: start;
+}
+
+.pending-order__body img { width: 96px; height: 144px; object-fit: cover; border-radius: 6px; }
+.pending-order__copy h3 { margin: 0 0 6px; font-size: 1.2rem; line-height: 1.35; overflow-wrap: anywhere; }
+.pending-order__copy p { margin: 0 0 14px; color: var(--profile-muted); }
+.pending-order__copy dl { display: grid; gap: 7px; margin: 0; }
+.pending-order__copy dl div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+.pending-order__copy dt { color: var(--profile-muted); font-weight: 400; }
+.pending-order__copy dd { margin: 0; overflow-wrap: anywhere; }
+.pending-order__copy .pending-order__time { color: var(--profile-gold); font-weight: 800; font-variant-numeric: tabular-nums; }
+.pending-order__actions { display: grid; gap: 10px; }
+.pending-order__actions .profile-secondary-button { width: 100%; }
+
+@media (max-width: 1100px) {
+    .pending-order__body { grid-template-columns: 96px minmax(0, 1fr); }
+    .pending-order__actions { grid-column: 1 / -1; }
+}
+
+@media (max-width: 480px) {
+    .pending-order { padding: 18px; }
+    .pending-order__body { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
+    .pending-order__body img { width: 72px; height: 108px; }
+    .pending-order__copy dl div { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
+}
