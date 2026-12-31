@@ -128,6 +128,8 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch {
             pending.textContent = 'Không gọi được chatbot. Hãy kiểm tra server ứng dụng, SQL Server và model ML.NET.';
         }
+        // The answer is longer than the line it replaces.
+        messages.scrollTop = messages.scrollHeight;
     }
 
     toggle.addEventListener('click', () => setOpen(!widget.classList.contains('chatbot-widget--open')));

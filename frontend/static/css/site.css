@@ -625,6 +625,19 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close {
 body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
     opacity: 1;
   }
+
+/* Clear glass over the page, for the announcements and the movie suggestions. Browsers without backdrop-filter, and visitors who asked for less transparency, get a solid panel. */
+.cosmos-glass { border-radius: 26px; background: #211f1e; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .55); box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .55), inset 1.5px 0 1px rgba(255, 255, 255, .18), inset -1.5px 0 1px rgba(255, 255, 255, .12), inset 0 -1.5px 1px rgba(255, 255, 255, .28), inset 0 0 22px rgba(255, 255, 255, .07), 0 24px 60px rgba(0, 0, 0, .5); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .cosmos-glass { background: linear-gradient(160deg, rgba(255, 255, 255, .04), rgba(12, 10, 9, .08)); -webkit-backdrop-filter: blur(1.5px) saturate(140%) brightness(.88); backdrop-filter: blur(1.5px) saturate(140%) brightness(.88); }
+  /* The bent edge; glass.js draws the lens in the size of the panel where the browser can show it. */
+  .cosmos-glass.has-lens { backdrop-filter: var(--lens) blur(1.5px) saturate(140%) brightness(.88); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cosmos-glass, .cosmos-glass.has-lens { background: #211f1e; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.cosmos-glass button:focus-visible, .cosmos-glass a:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+
 .chatbot-widget {
   position: fixed;
   right: 24px;
@@ -655,10 +668,6 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
   display: none;
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
-  border: 1px solid rgba(225, 193, 148, 0.22);
-  border-radius: 8px;
-  background: #181818;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
 }
 
 .chatbot-widget--open .chatbot-panel {
@@ -670,9 +679,7 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px;
-  background: #211d18;
-  border-bottom: 1px solid rgba(225, 193, 148, 0.18);
+  padding: 16px 16px 8px 22px;
 }
 
 .chatbot-header strong,
@@ -681,13 +688,12 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 }
 
 .chatbot-header strong {
-  color: #e1c194;
+  color: #ffd9a8;
   font-size: 0.95rem;
 }
 
 .chatbot-header span {
   margin-top: 3px;
-  color: #cfc3b3;
   font-size: 0.78rem;
 }
 
@@ -696,24 +702,32 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
   height: 34px;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .1);
   color: #fff;
   font-size: 1.25rem;
   line-height: 1;
+}
+
+.chatbot-close:hover {
+  background: rgba(255, 255, 255, .24);
 }
 
 .chatbot-messages {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
+  min-height: 0;
+  padding: 8px 12px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .35) transparent;
 }
 
 .chatbot-message {
   max-width: 88%;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 11px 15px;
+  border-radius: 18px;
   line-height: 1.45;
   font-size: 0.9rem;
   overflow-wrap: anywhere;
@@ -722,23 +736,27 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 
 .chatbot-message--bot {
   align-self: flex-start;
-  background: #262626;
-  color: #f4f1ec;
+  background: rgba(14, 11, 10, .3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .06);
 }
 
 .chatbot-message--user {
   align-self: flex-end;
-  background: #e1c194;
+  background: rgba(255, 210, 122, .88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
   color: #17120d;
+  text-shadow: none;
 }
 
 .chatbot-form {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  padding: 14px;
-  border-top: 1px solid rgba(225, 193, 148, 0.18);
-  background: #151515;
+  margin: 0 10px 10px;
+  padding: 12px;
+  border-radius: 20px;
+  background: rgba(14, 11, 10, .26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .05);
 }
 
 .chatbot-field {
@@ -748,7 +766,6 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 }
 
 .chatbot-field span {
-  color: #cfc3b3;
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -756,16 +773,23 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 .chatbot-select {
   min-width: 0;
   height: 42px;
-  border: 1px solid rgba(225, 193, 148, 0.22);
-  border-radius: 6px;
-  background: #202020;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(20, 16, 14, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 0 1px rgba(255, 255, 255, .12);
   color: #fff;
   padding: 0 12px;
   outline: none;
 }
 
 .chatbot-select:focus {
-  border-color: rgba(225, 193, 148, 0.8);
+  box-shadow: inset 0 0 0 2px #ffd27a;
+}
+
+/* The opened list is drawn by the browser and is never glass. */
+.chatbot-select option {
+  background: #211f1e;
+  color: #fff;
 }
 
 .chatbot-send {
@@ -773,10 +797,12 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
   width: 100%;
   height: 42px;
   border: 0;
-  border-radius: 6px;
-  background: #e1c194;
+  border-radius: 21px;
+  background: linear-gradient(180deg, #ffdea0, #e1b46e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), 0 6px 18px rgba(0, 0, 0, .3);
   color: #17120d;
   font-weight: 700;
+  text-shadow: none;
 }
 
 @media (max-width: 576px) {
@@ -787,10 +813,6 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 
   .chatbot-panel {
     height: min(500px, calc(100dvh - 112px));
-  }
-
-  .chatbot-form {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -848,21 +870,11 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
   .cosmos-bell__button.is-ringing { background: #ffd27a; border-color: #ffe7b8; color: #2a180c; box-shadow: 0 0 14px 3px rgba(255, 210, 122, .5); }
 }
 .cosmos-bell__count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #f4bb92; color: #2a180c; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
-/* Clear glass over the page. Browsers without backdrop-filter, and visitors who asked for less transparency, get a solid panel. */
-.cosmos-bell__panel { position: absolute; z-index: 1200; top: calc(100% + 14px); right: 0; display: flex; flex-direction: column; width: 390px; max-height: min(560px, calc(100dvh - 110px)); overflow: hidden; border-radius: 26px; background: #211f1e; color: #fff; text-align: left; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .55); box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .55), inset 1.5px 0 1px rgba(255, 255, 255, .18), inset -1.5px 0 1px rgba(255, 255, 255, .12), inset 0 -1.5px 1px rgba(255, 255, 255, .28), inset 0 0 22px rgba(255, 255, 255, .07), 0 24px 60px rgba(0, 0, 0, .5); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .cosmos-bell__panel { background: linear-gradient(160deg, rgba(255, 255, 255, .04), rgba(12, 10, 9, .08)); -webkit-backdrop-filter: blur(1.5px) saturate(140%) brightness(.88); backdrop-filter: blur(1.5px) saturate(140%) brightness(.88); }
-  /* The bent edge; announcements.js draws the lens in the size of the panel where the browser can show it. */
-  .cosmos-bell__panel.has-lens { backdrop-filter: url(#cosmos-bell-lens) blur(1.5px) saturate(140%) brightness(.88); }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .cosmos-bell__panel, .cosmos-bell__panel.has-lens { background: #211f1e; -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+.cosmos-bell__panel { position: absolute; z-index: 1200; top: calc(100% + 14px); right: 0; display: flex; flex-direction: column; width: 390px; max-height: min(560px, calc(100dvh - 110px)); overflow: hidden; text-align: left; }
 .cosmos-bell__panel header { position: static; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 12px 22px 6px; }
 .cosmos-bell__panel header strong { font-size: 17px; }
 .cosmos-bell__panel header button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .1); color: #fff; font-size: 13px; font-weight: 600; }
 .cosmos-bell__panel header button:hover { background: rgba(255, 255, 255, .24); }
-.cosmos-bell__panel button:focus-visible, .cosmos-bell__panel a:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
 .cosmos-bell__panel ul { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 10px 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; list-style: none; }
 .cosmos-bell__panel li { position: relative; margin-bottom: 8px; padding: 13px 16px 13px 34px; border-radius: 18px; background: rgba(14, 11, 10, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .05); overflow-wrap: anywhere; }
 .cosmos-bell__panel li.is-unread::before { content: ""; position: absolute; top: 20px; left: 15px; width: 8px; height: 8px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 8px #ffd27a; }
@@ -872,7 +884,4 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 .cosmos-bell__panel li a { color: #ffd9a8; }
 @media (max-width: 600px) {
   .cosmos-bell__panel { position: fixed; top: 88px; left: 12px; right: 12px; width: auto; }
-  /* Here the panel covers the text of the page, not a poster: more blur keeps the two apart. */
-  .cosmos-bell__panel { -webkit-backdrop-filter: blur(6px) saturate(140%) brightness(.8); backdrop-filter: blur(6px) saturate(140%) brightness(.8); }
-  .cosmos-bell__panel.has-lens { backdrop-filter: url(#cosmos-bell-lens) blur(6px) saturate(140%) brightness(.8); }
 }
