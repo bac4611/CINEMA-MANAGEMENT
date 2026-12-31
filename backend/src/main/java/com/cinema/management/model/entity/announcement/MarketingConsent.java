@@ -5,7 +5,10 @@ import lombok.*;
 
 import java.time.Instant;
 
-/** Kept apart from the account, so that signing in never depends on this table. */
+/**
+ * What a customer said about advertising; no row means nothing yet. Both dates are the same for somebody who refused
+ * without having agreed before. Kept apart from the account, so that signing in never depends on this table.
+ */
 @Entity
 @Table(name = "MarketingConsents")
 @Getter @Setter @NoArgsConstructor

@@ -2,11 +2,14 @@
 <head><title>Thông báo - Cosmos Cinema</title></head><body>
 <main class="ann">
   <style>
-    .ann{display:grid;gap:24px}.ann h2{font-family:'Archivo Narrow',sans-serif;font-size:24px;margin-bottom:8px}.ann__columns{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;align-items:start}
+    .ann{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}.ann h2{font-family:'Archivo Narrow',sans-serif;font-size:24px;margin-bottom:8px}.ann__columns{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;align-items:start}
     .ann__card{border:1px solid rgba(81,68,60,.5);border-radius:12px;background:#201f1f;padding:24px}.ann__form{display:grid;gap:20px}.ann__pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .ann__label{display:block;margin-bottom:7px;font-size:14px;font-weight:600}.ann__hint{font-size:13px;line-height:1.5;color:#b5a69b}
     .ann__field{width:100%;min-height:46px;border:1px solid #51443c;border-radius:8px;background:#1c1b1b;color:#e5e2e1;padding:10px 13px;font-size:15px;line-height:1.55;color-scheme:dark}.ann__field:focus-visible,.ann button:focus-visible,.ann a:focus-visible{outline:2px solid #f4bb92;outline-offset:2px}
     .ann__choice{display:flex;gap:12px;align-items:flex-start;border:1px solid #51443c;border-radius:8px;padding:13px 14px;cursor:pointer}.ann__choice:has(input:checked){border-color:#f4bb92;background:rgba(244,187,146,.07)}.ann__choice input{flex:none;width:18px;height:18px;margin-top:3px;accent-color:#f4bb92}.ann__choice b{display:block;font-size:15px;font-weight:600}
+    .ann [hidden]{display:none!important}.ann__people{border:1px solid #51443c;border-radius:8px;overflow:hidden}.ann__everyone{display:flex;gap:12px;align-items:flex-start;padding:14px;background:rgba(244,187,146,.07);cursor:pointer}.ann__everyone b{display:block;font-size:15px}.ann__people input[type=checkbox]{flex:none;width:18px;height:18px;margin-top:3px;accent-color:#f4bb92}
+    .ann__tools{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 14px;border-top:1px solid #51443c}.ann__tools .ann__field{flex:1 1 220px;width:auto;min-height:42px}.ann__tools button{color:#f4bb92;font-size:14px;min-height:28px}.ann__list{max-height:360px;overflow-y:auto;border-top:1px solid #51443c}
+    .ann__person{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;cursor:pointer}.ann__person+.ann__person{border-top:1px solid rgba(81,68,60,.5)}.ann__person:hover{background:rgba(244,187,146,.05)}.ann__person:has(input:disabled){cursor:not-allowed;opacity:.6}.ann__who{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.5}.ann__who b{display:block;font-weight:600}.ann__who span{color:#b5a69b}.ann__tags{flex:0 1 auto;text-align:right;font-size:13px;line-height:1.6;color:#d5c3b8}.ann__tags .is-bad{color:#ffb4ab}.ann__count{padding:11px 14px;border-top:1px solid #51443c;font-size:14px;font-weight:600}
     .ann__buttons{display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid rgba(81,68,60,.5);padding-top:20px}.ann__button{border-radius:8px;padding:12px 20px;font-size:15px;font-weight:700;border:1px solid #8b5e3c;color:#f4bb92}.ann__button--main{background:#f4bb92;border-color:#f4bb92;color:#2a180c}.ann__button--plain{border-color:transparent;color:#d5c3b8}
     .ann__preview{width:556px;height:900px;border:0;border-radius:12px;background:#15110f;zoom:.72}.ann__note{border-radius:8px;padding:13px 16px;font-size:15px;line-height:1.55}.ann__note--good{border:1px solid rgba(143,174,130,.5);background:rgba(143,174,130,.1)}.ann__note--bad{border:1px solid rgba(255,180,171,.5);background:rgba(255,180,171,.09)}
     .ann__review{border-color:#f4bb92}.ann__review dl{display:grid;gap:8px;margin:14px 0 20px}.ann__review dl div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px}.ann__review dt{color:#b5a69b}
@@ -27,7 +30,8 @@
       <div><dt>Email</dt><dd th:text="${review.byEmail ? 'Gửi tới ' + review.recipients + ' người' : 'Không'}"></dd></div>
       <div><dt>Thời điểm</dt><dd th:text="${review.sendAt ?: 'Ngay bây giờ'}"></dd></div>
     </dl>
-    <p class="ann__hint" th:if="${review.byEmail and review.event}">Chỉ gửi cho khách đã đồng ý nhận email quảng cáo.</p>
+    <p class="ann__hint" th:if="${review.byEmail}" th:text="|${review.unconfirmed > 0 ? 'Trong đó có ' + review.unconfirmed + ' khách chưa xác nhận email. ' : ''}Không gửi tới tài khoản bị khóa${review.event ? ' và khách đã ngừng nhận email quảng cáo' : ''}.|"></p>
+    <p class="ann__note ann__note--bad" style="margin:14px 0" role="alert" th:if="${review.saturated > 0}" th:text="|${review.saturated} khách đã nhận đủ 3 email quảng cáo trong 24 giờ, là mức tối đa cho mỗi người theo Nghị định 91/2020. Hãy bỏ họ khỏi danh sách hoặc hẹn gửi sang ngày khác.|"></p>
     <form th:action="@{/admin/announcements/send}" method="post" class="ann__buttons" onsubmit="this.querySelector('button').disabled=true">
       <input type="hidden" name="id" th:value="${review.id}">
       <button class="ann__button ann__button--main" th:text="${review.sendAt != null ? 'Hẹn gửi' : review.byEmail ? 'Gửi cho ' + review.recipients + ' người' : 'Đăng lên web'}"></button>
@@ -39,7 +43,7 @@
     <form class="ann__card ann__form" th:action="@{/admin/announcements/save}" th:object="${form}" method="post" data-announcement-form th:attr="data-preview-url=@{/admin/announcements/preview}">
       <input type="hidden" th:field="*{id}">
       <fieldset><legend class="ann__label">Loại thông báo</legend><div class="ann__pair">
-        <label class="ann__choice"><input type="radio" name="kind" value="EVENT" th:checked="*{kind.name() == 'EVENT'}"><span><b>Sự kiện, khuyến mãi</b><span class="ann__hint">Email có nhãn [QC], chỉ gửi người đã đồng ý nhận tin.</span></span></label>
+        <label class="ann__choice"><input type="radio" name="kind" value="EVENT" th:checked="*{kind.name() == 'EVENT'}"><span><b>Sự kiện, khuyến mãi</b><span class="ann__hint">Email có nhãn [QC] và nút ngừng nhận.</span></span></label>
         <label class="ann__choice"><input type="radio" name="kind" value="SERVICE" th:checked="*{kind.name() == 'SERVICE'}"><span><b>Thông báo dịch vụ</b><span class="ann__hint">Đổi lịch, bảo trì, đóng cửa. Không chứa quảng cáo.</span></span></label>
       </div></fieldset>
       <div><label class="ann__label" for="title">Tiêu đề</label><input class="ann__field" th:field="*{title}" maxlength="100" required></div>
@@ -50,14 +54,24 @@
       </div>
       <fieldset><legend class="ann__label">Gửi tới đâu</legend><div class="ann__pair">
         <label class="ann__choice"><input type="checkbox" th:field="*{onWeb}"><span><b>Hiện trên web</b><span class="ann__hint">Mọi khách thấy trong chuông thông báo.</span></span></label>
-        <label class="ann__choice"><input type="checkbox" th:field="*{byEmail}"><span><b>Gửi email</b><span class="ann__hint">Số người nhận hiện ở bước xem lại.</span></span></label>
+        <label class="ann__choice"><input type="checkbox" th:field="*{byEmail}"><span><b>Gửi email</b><span class="ann__hint">Chọn từng khách hoặc gửi cho tất cả.</span></span></label>
       </div></fieldset>
+      <fieldset data-recipients hidden th:attr="data-customers-url=@{/admin/announcements/customers}"><legend class="ann__label">Khách nhận email</legend>
+        <input type="hidden" name="audience" th:value="*{audience == null ? 'SELECTED' : audience.name()}"><input type="hidden" name="recipientIds" th:value="*{recipientIds}">
+        <p class="ann__hint" data-recipients-loading>Đang tải danh sách khách...</p>
+        <p class="ann__note ann__note--bad" role="alert" data-recipients-failed hidden>Chưa tải được danh sách khách. <button type="button" style="text-decoration:underline">Tải lại</button></p>
+        <div class="ann__people" data-recipients-list hidden>
+          <label class="ann__everyone"><input type="checkbox" data-everyone><span><b data-everyone-label>Tất cả khách</b><span class="ann__hint">Gồm cả khách đăng ký thêm trước giờ gửi.</span></span></label>
+          <div class="ann__tools"><input class="ann__field" type="search" placeholder="Tìm theo tên hoặc email" aria-label="Tìm khách" data-search><button type="button" data-buyers>Chỉ chọn khách đã mua vé</button><button type="button" data-drop-unconfirmed>Bỏ email chưa xác nhận</button></div>
+          <div class="ann__list" tabindex="0" role="group" aria-label="Danh sách khách" data-people></div>
+          <p class="ann__count" role="status" data-count></p>
+        </div>
+      </fieldset>
       <div class="ann__pair">
         <div><label class="ann__label" for="webUntil">Hiện trên web đến hết ngày</label><input class="ann__field" type="date" name="webUntil" id="webUntil" th:value="*{webUntil}"><p class="ann__hint">Để trống nếu không giới hạn.</p></div>
-        <div><label class="ann__label" for="audience">Nhóm nhận email</label><select class="ann__field" th:field="*{audience}"><option value="ALL">Tất cả khách phù hợp</option><option value="BUYERS">Khách đã từng mua vé</option></select></div>
         <div><label class="ann__label" for="sendAt">Hẹn giờ gửi</label><input class="ann__field" type="datetime-local" name="sendAt" id="sendAt" th:value="*{sendAt != null ? #temporals.format(sendAt, 'yyyy-MM-dd''T''HH:mm') : ''}"><p class="ann__hint">Để trống để gửi ngay.</p></div>
       </div>
-      <div class="ann__buttons"><button class="ann__button ann__button--main" name="action" value="review">Xem lại và gửi</button><button class="ann__button" name="action" value="test">Gửi thử cho tôi</button><button class="ann__button ann__button--plain" name="action" value="draft">Lưu nháp</button></div>
+      <div class="ann__buttons"><button class="ann__button ann__button--main" name="action" value="review">Xem lại và gửi</button><button class="ann__button" name="action" value="review" data-send-everyone>Gửi cho tất cả khách</button><button class="ann__button" name="action" value="test">Gửi thử cho tôi</button><button class="ann__button ann__button--plain" name="action" value="draft">Lưu nháp</button></div>
     </form>
     <div><p class="ann__label" id="preview-label">Xem trước email</p><iframe class="ann__preview" sandbox="" title="Xem trước email" data-announcement-preview></iframe></div>
   </div>
@@ -67,7 +81,7 @@
     <div class="ann__scroll" th:unless="${#lists.isEmpty(history)}"><table><thead><tr><th>Thông báo</th><th>Loại</th><th>Thời gian</th><th>Email</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody><tr th:each="item : ${history}" th:with="status=${item.status.name()}">
         <td th:text="${item.title}"></td><td th:text="${item.event ? 'Sự kiện' : 'Dịch vụ'}"></td><td th:text="${item.time}"></td>
-        <td th:text="${!item.byEmail ? 'Không gửi' : item.total == 0 ? '--' : item.sent + '/' + item.total + (item.failed > 0 ? ', lỗi ' + item.failed : '') + (item.skipped > 0 ? ', bỏ qua ' + item.skipped : '')}"></td>
+        <td th:text="${!item.byEmail ? 'Không gửi' : item.total == 0 or status == 'DRAFT' or status == 'SCHEDULED' ? '--' : item.sent + '/' + item.total + (item.failed > 0 ? ', lỗi ' + item.failed : '') + (item.skipped > 0 ? ', bỏ qua ' + item.skipped : '')}"></td>
         <td th:text="${status == 'DRAFT' ? 'Bản nháp' : status == 'SCHEDULED' ? 'Chờ đến giờ' : status == 'SENDING' ? 'Đang gửi' : status == 'DONE' ? 'Đã xong' : 'Đã dừng'}"></td>
         <td><div class="ann__links">
           <a th:href="@{/admin/announcements(id=${item.id})}" th:text="${status == 'DRAFT' ? 'Sửa' : 'Dùng lại'}"></a>

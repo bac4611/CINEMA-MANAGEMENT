@@ -825,6 +825,28 @@ body > div[aria-live="polite"][aria-atomic="true"] .btn-close:hover {
 .cosmos-bell[hidden], .cosmos-bell [hidden] { display: none; }
 .cosmos-bell__button { position: relative; }
 .cosmos-bell__button svg { width: 1.2rem; height: 1.2rem; fill: none; }
+/* Rings and lights up every few seconds until the visitor has opened the list. */
+.cosmos-bell__button.is-ringing { animation: cosmos-bell-light 4s ease-in-out infinite; }
+.cosmos-bell__button.is-ringing svg { transform-origin: 50% 12%; animation: cosmos-bell-ring 4s ease-in-out infinite; }
+.cosmos-bell__button.is-ringing::after { content: ""; position: absolute; inset: -1px; border: 2px solid #ffd27a; border-radius: 50%; opacity: 0; pointer-events: none; animation: cosmos-bell-wave 4s ease-out infinite; }
+.cosmos-bell__button.is-ringing .cosmos-bell__count { z-index: 1; }
+@keyframes cosmos-bell-ring {
+  0%, 36%, 100% { transform: rotate(0); }
+  3% { transform: rotate(22deg); } 7% { transform: rotate(-20deg); } 11% { transform: rotate(18deg); } 15% { transform: rotate(-15deg); }
+  19% { transform: rotate(12deg); } 23% { transform: rotate(-8deg); } 27% { transform: rotate(5deg); } 31% { transform: rotate(-2deg); }
+}
+@keyframes cosmos-bell-light {
+  0%, 42%, 100% { background: rgba(225, 193, 148, .08); border-color: rgba(225, 193, 148, .13); color: #e1c194; box-shadow: 0 0 0 0 rgba(255, 210, 122, 0); }
+  6%, 30% { background: #ffd27a; border-color: #ffe7b8; color: #2a180c; box-shadow: 0 0 18px 5px rgba(255, 210, 122, .6); }
+}
+@keyframes cosmos-bell-wave {
+  0% { transform: scale(1); opacity: .9; }
+  30%, 100% { transform: scale(1.75); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cosmos-bell__button.is-ringing, .cosmos-bell__button.is-ringing svg, .cosmos-bell__button.is-ringing::after { animation: none; }
+  .cosmos-bell__button.is-ringing { background: #ffd27a; border-color: #ffe7b8; color: #2a180c; box-shadow: 0 0 14px 3px rgba(255, 210, 122, .5); }
+}
 .cosmos-bell__count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #f4bb92; color: #2a180c; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .cosmos-bell__panel { position: absolute; z-index: 1200; top: calc(100% + 14px); right: 0; width: 390px; max-height: min(560px, calc(100dvh - 110px)); overflow-y: auto; border: 1px solid #8b5e3c; border-radius: 12px; background: #211f1e; color: #f4e8df; box-shadow: 0 18px 50px #000a; text-align: left; }
 .cosmos-bell__panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 18px; }

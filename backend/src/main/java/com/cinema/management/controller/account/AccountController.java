@@ -174,13 +174,13 @@ public class AccountController {
             return "account/register";
         }
         var result = accounts.register(form, emailLink(publicUrl, "confirm-email"));
-        if (form.isMarketingConsent() && (result.status() == AccountService.RegistrationStatus.CREATED
+        if (form.isMarketingRefused() && (result.status() == AccountService.RegistrationStatus.CREATED
                 || result.status() == AccountService.RegistrationStatus.VERIFICATION_EMAIL_FAILED)) {
             try {
-                consents.agree(result.email());
+                consents.refuseAtRegistration(result.email());
             } catch (RuntimeException exception) {
-                // The account exists already; the customer can still agree on the profile page.
-                log.warn("Could not save the consent of a new customer ({})", exception.getClass().getSimpleName());
+                // The account exists already; the customer can still refuse on the profile page or in any such email.
+                log.warn("Could not save that a new customer refuses advertising ({})", exception.getClass().getSimpleName());
             }
         }
         if (accounts.isDevelopment() && result.status() == AccountService.RegistrationStatus.CREATED) {
@@ -330,7 +330,7 @@ public class AccountController {
 
     /** Null hides the choice: only customers can receive advertising, and only once its table exists. */
     private void addConsent(int userId, Model model) {
-        if (consents.isAvailable()) model.addAttribute("marketingConsent", consents.hasConsented(userId));
+        if (consents.isAvailable()) model.addAttribute("marketingConsent", consents.receives(userId));
     }
 
     @PostMapping({"/account/profile", "/Account/Profile", "/Account/profile", "/account/Profile"})

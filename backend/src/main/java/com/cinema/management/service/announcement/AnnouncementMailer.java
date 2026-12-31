@@ -112,9 +112,10 @@ public class AnnouncementMailer {
     /** Only one server gets to change the status, and the list of recipients is saved together with it. */
     private void publish(int id, Instant now) {
         Integer count = inTransaction(() -> {
-            boolean byEmail = announcements.findById(id).map(Announcement::isByEmail).orElse(false);
+            Announcement value = announcements.findById(id).orElseThrow();
+            boolean byEmail = value.isByEmail(), chosen = value.getAudience() == Announcement.Audience.SELECTED;
             if (announcements.publish(id, byEmail ? Status.SENDING : Status.DONE, now) == 0) return null;
-            return byEmail ? recipients.enqueue(id, now) : 0;
+            return !byEmail ? 0 : chosen ? recipients.findUserIds(id).size() : recipients.enqueue(id, now);
         });
         if (count == null) return;
         board.refresh();

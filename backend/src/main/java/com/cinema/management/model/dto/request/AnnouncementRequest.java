@@ -21,7 +21,10 @@ public class AnnouncementRequest {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate webUntil;
     private boolean byEmail;
-    private Announcement.Audience audience = Announcement.Audience.ALL;
+    /** All customers or, unless the admin says so, only those below. */
+    private Announcement.Audience audience = Announcement.Audience.SELECTED;
+    /** Account numbers with commas in between: one field, because servers limit the number of fields. */
+    private String recipientIds = "";
     /** Empty means at once. */
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime sendAt;

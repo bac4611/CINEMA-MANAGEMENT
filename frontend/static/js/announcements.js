@@ -4,13 +4,21 @@
     if (!root) return;
     const button = root.querySelector('[data-bell-button]'), panel = root.querySelector('[data-bell-panel]');
     const count = root.querySelector('[data-bell-count]'), list = root.querySelector('[data-bell-list]');
-    const CACHE = 'cosmos.announcements', READ = 'cosmos.announcements-read', FRESH = 60000;
+    const CACHE = 'cosmos.announcements', READ = 'cosmos.announcements-read', SEEN = 'cosmos.announcements-seen', FRESH = 60000;
     const store = {
         get(area, key) { try { return JSON.parse(area.getItem(key)); } catch (error) { return null; } },
         set(area, key, value) { try { area.setItem(key, JSON.stringify(value)); } catch (error) { /* Private mode. */ } }
     };
     let items = [];
     const lastRead = () => Number(store.get(localStorage, READ)) || 0;
+
+    const newest = () => Math.max(0, ...items.map(item => item.id));
+
+    /** Until the list has been opened once; the number stays until everything is marked as read. */
+    function ring() {
+        const known = Math.max(lastRead(), Number(store.get(localStorage, SEEN)) || 0);
+        button.classList.toggle('is-ringing', panel.hidden && newest() > known);
+    }
 
     function element(tag, className, text) {
         const result = document.createElement(tag);
@@ -26,6 +34,7 @@
         count.textContent = unread > 9 ? '9+' : String(unread);
         button.setAttribute('aria-label', unread ? `Thông báo, ${unread} chưa đọc` : 'Thông báo');
         root.querySelector('[data-bell-read]').hidden = unread === 0;
+        ring();
         list.replaceChildren(...items.map(item => {
             const row = element('li', item.id > read ? 'is-unread' : '');
             row.append(element('strong', '', item.title), element('p', '', item.body));
@@ -44,6 +53,8 @@
     function toggle(open) {
         panel.hidden = !open;
         button.setAttribute('aria-expanded', String(open));
+        if (open) store.set(localStorage, SEEN, newest());
+        ring();
     }
 
     async function load() {
@@ -63,7 +74,7 @@
 
     button.addEventListener('click', () => toggle(panel.hidden));
     root.querySelector('[data-bell-read]').addEventListener('click', () => {
-        store.set(localStorage, READ, Math.max(lastRead(), ...items.map(item => item.id)));
+        store.set(localStorage, READ, Math.max(lastRead(), newest()));
         render();
         button.focus();
     });

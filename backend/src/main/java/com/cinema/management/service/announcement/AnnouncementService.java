@@ -2,10 +2,12 @@ package com.cinema.management.service.announcement;
 
 import com.cinema.management.model.dto.request.AnnouncementRequest;
 import com.cinema.management.model.entity.announcement.Announcement;
+import com.cinema.management.model.entity.announcement.Announcement.Audience;
 import com.cinema.management.model.entity.announcement.Announcement.Kind;
 import com.cinema.management.model.entity.announcement.Announcement.Status;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.announcement.*;
+import com.cinema.management.repository.announcement.AnnouncementRecipientRepository.Account;
 import com.cinema.management.repository.announcement.AnnouncementRecipientRepository.StatusCount;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import com.cinema.management.service.email.AnnouncementEmail;
@@ -25,9 +27,13 @@ import java.util.stream.Collectors;
 @Service
 public class AnnouncementService {
     static final int MAXIMUM_TITLE = 100, MAXIMUM_BODY = 4000, MAXIMUM_URL = 500;
+    /** How many events the admin can send by email within 24 hours, for example to different groups of customers. */
+    static final int ADVERTISING_PER_DAY = 20;
     /** Decree 91/2020/ND-CP, article 13: at most three advertising emails to one address within 24 hours. */
-    static final int ADVERTISING_PER_DAY = 3;
+    static final int ADVERTISING_PER_PERSON = 3;
     private static final Limit HISTORY = Limit.of(30);
+    /** SQL Server accepts 2,100 parameters in one statement. */
+    private static final int AT_ONCE = 1000;
 
     /** The form was not accepted; the message is for the admin. */
     public static class InvalidAnnouncement extends RuntimeException {
@@ -36,7 +42,8 @@ public class AnnouncementService {
 
     public record HistoryItem(int id, String title, boolean event, String time, boolean onWeb, boolean byEmail,
                               long total, long sent, long failed, long skipped, Status status) { }
-    public record Review(int id, String title, boolean event, boolean onWeb, boolean byEmail, long recipients, String sendAt) { }
+    public record Review(int id, String title, boolean event, boolean onWeb, boolean byEmail, long recipients,
+                         long unconfirmed, long saturated, String sendAt) { }
     public record MovieOption(int id, String title) { }
 
     private final AnnouncementRepository announcements;
@@ -74,6 +81,10 @@ public class AnnouncementService {
                 .sorted(Comparator.comparing(MovieOption::title, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
+    /** All customers, also those who cannot receive anything, so that nobody seems to be missing. */
+    @Transactional(readOnly = true)
+    public List<Account> customers() { return isAvailable() ? recipients.findCustomers() : List.of(); }
+
     @Transactional(readOnly = true)
     public List<HistoryItem> history() {
         List<Announcement> latest = announcements.findAllByOrderByAnnouncementIdDesc(HISTORY);
@@ -102,7 +113,10 @@ public class AnnouncementService {
             form.setImageUrl(value.getImageUrl() == null ? "" : value.getImageUrl());
             form.setLink(value.getLinkPath() == null ? "" : value.getLinkPath().startsWith("/movies/")
                     ? value.getLinkPath().substring(value.getLinkPath().lastIndexOf('/') + 1) : "schedule");
-            form.setOnWeb(value.isOnWeb()); form.setByEmail(value.isByEmail()); form.setAudience(value.getAudience());
+            form.setOnWeb(value.isOnWeb()); form.setByEmail(value.isByEmail());
+            if (value.isByEmail() && value.getAudience() == Audience.ALL) form.setAudience(Audience.ALL);
+            else if (value.isByEmail()) form.setRecipientIds((value.getAudience() == Audience.SELECTED
+                    ? recipients.findUserIds(id) : recipients.findEligibleIds(id)).stream().map(String::valueOf).collect(Collectors.joining(",")));
             if (draft) {
                 form.setWebUntil(value.getWebUntil());
                 if (value.getSendAtUtc() != null) form.setSendAt(LocalDateTime.ofInstant(value.getSendAtUtc(), Vietnam.ZONE));
@@ -117,11 +131,36 @@ public class AnnouncementService {
                 .filter(found -> found.getStatus() == Status.DRAFT)
                 .orElseThrow(() -> new InvalidAnnouncement("Thông báo này đã được gửi nên không sửa được nữa."));
         fill(value, form);
+        List<Integer> chosen = value.isByEmail() && value.getAudience() == Audience.SELECTED ? chosen(form) : List.of();
+        Instant now = Instant.now();
         if (value.getCreatedAtUtc() == null) {
-            value.setCreatedAtUtc(Instant.now());
+            value.setCreatedAtUtc(now);
             value.setCreatedBy(users.getReferenceById(adminId));
         }
-        return announcements.save(value).getAnnouncementId();
+        int id = announcements.save(value).getAnnouncementId();
+        recipients.clear(id);
+        for (int from = 0; from < chosen.size(); from += AT_ONCE) {
+            recipients.select(id, chosen.subList(from, Math.min(chosen.size(), from + AT_ONCE)), now);
+        }
+        return id;
+    }
+
+    /** A draft may still be without recipients, an announcement that is about to be sent may not. */
+    public void requireRecipients(AnnouncementRequest form) {
+        if (form.isByEmail() && form.getAudience() != Audience.ALL && chosen(form).isEmpty()) throw nobody();
+    }
+
+    private static InvalidAnnouncement nobody() {
+        return new InvalidAnnouncement("Chưa có người nhận email. Hãy chọn trong danh sách, chọn Gửi tất cả hoặc bỏ chọn gửi email.");
+    }
+
+    private static List<Integer> chosen(AnnouncementRequest form) {
+        if (form.getRecipientIds() == null || form.getRecipientIds().isBlank()) return List.of();
+        try {
+            return Arrays.stream(form.getRecipientIds().split(",")).map(String::strip).map(Integer::valueOf).distinct().toList();
+        } catch (NumberFormatException exception) {
+            throw new InvalidAnnouncement("Danh sách người nhận không đúng. Hãy tải lại trang và chọn lại.");
+        }
     }
 
     /** The email as this admin would receive it, without saving anything. */
@@ -138,10 +177,13 @@ public class AnnouncementService {
 
     @Transactional(readOnly = true)
     public Optional<Review> review(int id) {
+        Instant now = Instant.now();
         return announcements.findById(id).filter(value -> value.getStatus() == Status.DRAFT)
                 .map(value -> new Review(id, value.getTitle(), value.getKind() == Kind.EVENT, value.isOnWeb(), value.isByEmail(),
-                        value.isByEmail() ? recipients.countEligible(id) : 0,
-                        value.getSendAtUtc() == null || !value.getSendAtUtc().isAfter(Instant.now()) ? null
+                        value.isByEmail() ? recipients.countEligible(id) : 0, value.isByEmail() ? recipients.countUnconfirmed(id) : 0,
+                        value.isByEmail() && value.getKind() == Kind.EVENT ? recipients.countSaturated(id, time(value, now).minus(Duration.ofDays(1)),
+                                ADVERTISING_PER_PERSON) : 0,
+                        value.getSendAtUtc() == null || !value.getSendAtUtc().isAfter(now) ? null
                                 : Vietnam.moment(value.getSendAtUtc())));
     }
 
@@ -150,17 +192,23 @@ public class AnnouncementService {
     public void send(int id) {
         Announcement value = announcements.findById(id).filter(found -> found.getStatus() == Status.DRAFT)
                 .orElseThrow(() -> new InvalidAnnouncement("Thông báo này đã được gửi hoặc không còn tồn tại."));
+        if (value.isByEmail() && recipients.countEligible(id) == 0) throw nobody();
         Instant now = Instant.now();
-        Instant time = value.getSendAtUtc() == null || value.getSendAtUtc().isBefore(now) ? now : value.getSendAtUtc();
+        Instant time = time(value, now);
         if (value.isByEmail() && value.getKind() == Kind.EVENT && announcements.countAdvertising(id,
                 time.minus(Duration.ofDays(1)), time.plus(Duration.ofDays(1))) >= ADVERTISING_PER_DAY) {
-            throw new InvalidAnnouncement("Đã có 3 email sự kiện trong 24 giờ quanh thời điểm này. Hãy chọn ngày khác.");
+            throw new InvalidAnnouncement("Đã có " + ADVERTISING_PER_DAY
+                    + " email sự kiện trong 24 giờ quanh thời điểm này. Hãy chọn ngày khác.");
         }
         value.setSendAtUtc(time);
         announcements.saveAndFlush(value);
         if (announcements.changeStatus(id, List.of(Status.DRAFT), Status.SCHEDULED) == 0) {
             throw new InvalidAnnouncement("Thông báo này đã được gửi.");
         }
+    }
+
+    private static Instant time(Announcement value, Instant now) {
+        return value.getSendAtUtc() == null || value.getSendAtUtc().isBefore(now) ? now : value.getSendAtUtc();
     }
 
     @Transactional
@@ -214,7 +262,7 @@ public class AnnouncementService {
         value.setOnWeb(form.isOnWeb());
         value.setWebUntil(form.isOnWeb() ? form.getWebUntil() : null);
         value.setByEmail(form.isByEmail());
-        value.setAudience(form.getAudience() == null ? Announcement.Audience.ALL : form.getAudience());
+        value.setAudience(!form.isByEmail() || form.getAudience() == Audience.ALL ? Audience.ALL : Audience.SELECTED);
         value.setSendAtUtc(form.getSendAt() == null ? null : form.getSendAt().atZone(Vietnam.ZONE).toInstant());
     }
 

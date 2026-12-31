@@ -12,9 +12,10 @@ import java.time.LocalDate;
 @Table(name = "Announcements")
 @Getter @Setter @NoArgsConstructor
 public class Announcement {
-    /** An event is advertising: its emails are labelled and only go to people who agreed to receive them. */
+    /** An event is advertising: its emails are labelled and never go to people who refused them. */
     public enum Kind { EVENT, SERVICE }
-    public enum Audience { ALL, BUYERS }
+    /** SELECTED: the recipients are saved together with the draft. BUYERS is no longer offered but can still be read. */
+    public enum Audience { ALL, BUYERS, SELECTED }
     public enum Status { DRAFT, SCHEDULED, SENDING, DONE, STOPPED }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -30,7 +30,7 @@ public record AnnouncementEmail(String subject, String html, Map<String, String>
                 %s%s""".formatted(escape(fullName), paragraphs, announcement.getLinkPath() == null ? ""
                 : "<div style=\"height:10px;\"></div>" + EmailTemplate.button(announcement.getLinkLabel(), baseUrl + announcement.getLinkPath()));
         String footer = advertising ? """
-                Bạn nhận email này vì đã đồng ý nhận tin sự kiện và ưu đãi của COSMOS Cinema. Bạn có quyền từ chối tất cả tin quảng cáo của chúng tôi.<br>
+                Bạn nhận email này vì có tài khoản tại COSMOS Cinema. Bạn có quyền từ chối tất cả tin quảng cáo của chúng tôi.<br>
                 <a href="%s" style="color:#d6a079;text-decoration:underline;">Ngừng nhận email quảng cáo</a>, trả lời email này hoặc gọi %s.
                 """.formatted(escape(unsubscribeUrl), escape(phone))
                 : "Đây là thông báo về dịch vụ, gửi tới khách có tài khoản tại COSMOS Cinema.";

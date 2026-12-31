@@ -1,6 +1,7 @@
 package com.cinema.management.controller.admin;
 
 import com.cinema.management.model.dto.request.AnnouncementRequest;
+import com.cinema.management.repository.announcement.AnnouncementRecipientRepository.Account;
 import com.cinema.management.service.announcement.*;
 import com.cinema.management.service.announcement.AnnouncementService.InvalidAnnouncement;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,6 +46,11 @@ public class AnnouncementAdminController {
         return show(model);
     }
 
+    /** Only asked for when the admin wants to send emails. */
+    @GetMapping("/customers")
+    @ResponseBody
+    public java.util.List<Account> customers() { return announcements.customers(); }
+
     @PostMapping("/save")
     public String save(@ModelAttribute("form") AnnouncementRequest form, BindingResult errors, @RequestParam String action,
                        HttpServletRequest request, Model model, RedirectAttributes flash) {
@@ -56,6 +62,7 @@ public class AnnouncementAdminController {
                 model.addAttribute("successMessage", "Đã gửi thử tới " + email + ". Thông báo chưa được lưu.");
                 return show(model);
             }
+            if (action.equals("review")) announcements.requireRecipients(form);
             int id = announcements.save(form, (Integer) request.getSession().getAttribute("UserID"));
             flash.addAttribute("id", id);
             if (action.equals("review")) flash.addAttribute("review", true);

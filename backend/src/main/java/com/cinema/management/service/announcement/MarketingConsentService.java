@@ -17,10 +17,10 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 
-/** Who agreed to receive advertising by email. Nobody does until they say so. */
+/** Who refused advertising by email. Everybody else with an account receives it. */
 @Service
 public class MarketingConsentService {
-    /** Published when somebody who had agreed refuses from now on. */
+    /** Published when somebody refuses from now on. */
     public record ConsentWithdrawn(int userId, Instant at) { }
 
     private final MarketingConsentRepository consents;
@@ -41,37 +41,38 @@ public class MarketingConsentService {
     public boolean isAvailable() { return tables.isPresent(); }
 
     @Transactional(readOnly = true)
-    public boolean hasConsented(int userId) {
-        return tables.isPresent() && consents.existsByUserIdAndWithdrawnAtUtcIsNull(userId);
+    public boolean receives(int userId) {
+        return tables.isPresent() && !consents.existsByUserIdAndWithdrawnAtUtcIsNotNull(userId);
     }
 
     /** Returns false when nothing had to be changed. */
     @Transactional
     public boolean change(int userId, boolean agrees) {
+        Instant now = Instant.now();
+        boolean changed = save(userId, agrees, now);
+        if (changed && !agrees) events.publishEvent(new ConsentWithdrawn(userId, now));
+        return changed;
+    }
+
+    private boolean save(int userId, boolean agrees, Instant now) {
         if (!tables.isPresent()) return false;
         MarketingConsent consent = consents.findById(userId).orElse(null);
-        boolean agreed = consent != null && consent.getWithdrawnAtUtc() == null;
-        if (agreed == agrees) return false;
-        Instant now = Instant.now();
-        if (agrees) {
-            if (consent == null) {
-                consent = new MarketingConsent();
-                consent.setUserId(userId);
-            }
+        if (consent != null && (consent.getWithdrawnAtUtc() == null) == agrees) return false;
+        if (consent == null) {
+            consent = new MarketingConsent();
+            consent.setUserId(userId);
             consent.setConsentedAtUtc(now);
-            consent.setWithdrawnAtUtc(null);
-        } else {
-            consent.setWithdrawnAtUtc(now);
-            events.publishEvent(new ConsentWithdrawn(userId, now));
         }
+        if (agrees) consent.setConsentedAtUtc(now);
+        consent.setWithdrawnAtUtc(agrees ? null : now);
         consents.save(consent);
         return true;
     }
 
-    /** For the box on the registration form. */
+    /** For the box on the registration form. A new customer needs no email that confirms it. */
     @Transactional
-    public void agree(String email) {
-        users.findByNormalizedEmail(email).ifPresent(user -> change(user.getUserId(), true));
+    public void refuseAtRegistration(String email) {
+        users.findByNormalizedEmail(email).ifPresent(user -> save(user.getUserId(), false, Instant.now()));
     }
 
     /** Used by the admin for refusals by phone or in reply to an email. Empty when there is no such account. */

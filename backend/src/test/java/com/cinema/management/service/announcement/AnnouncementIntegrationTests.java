@@ -91,54 +91,119 @@ class AnnouncementIntegrationTests {
     }
 
     @Test
-    void advertisingOnlyReachesCustomersWhoAgreedAndEachOfThemOnce() {
-        User agreed = customer("agreed"), refused = customer("refused"), changed = customer("changed");
-        User blocked = account("blocked", "KhachHang", false, true), unconfirmed = account("unconfirmed", "KhachHang", true, false);
-        for (User user : List.of(agreed, changed, blocked, unconfirmed, admin)) consents.change(user.getUserId(), true);
-        consents.change(changed.getUserId(), false);
-        assertFalse(consents.hasConsented(refused.getUserId()), "Nobody agrees without being asked");
-        awaitSent(1); // The confirmation for the one who changed their mind.
+    void advertisingReachesAllCustomersWhoHaveNotRefusedAndEachOfThemOnce() {
+        User silent = customer("silent"), agreed = customer("agreed"), refused = customer("refused"), changed = customer("changed");
+        account("blocked", "KhachHang", false, true);
+        User unconfirmed = account("unconfirmed", "KhachHang", true, false);
+        account("staff", "Staff", true, true);
+        for (User user : List.of(agreed, changed)) consents.change(user.getUserId(), true);
+        assertTrue(consents.change(refused.getUserId(), false), "Also possible without having agreed before");
+        assertTrue(consents.change(changed.getUserId(), false));
+        assertFalse(consents.change(changed.getUserId(), false));
+        assertTrue(consents.receives(silent.getUserId()) && consents.receives(agreed.getUserId()));
+        assertFalse(consents.receives(refused.getUserId()) || consents.receives(changed.getUserId()));
+        awaitSent(2); // The confirmations.
         sent.clear();
 
         int id = publish(form(Kind.EVENT));
         for (int i = 0; i < 3; i++) mailer.run();
 
-        assertEquals(List.of(agreed.getEmail()), sent.stream().map(Sent::to).toList());
-        Sent email = sent.getFirst();
+        assertEquals(List.of(silent.getEmail(), agreed.getEmail(), unconfirmed.getEmail()), sent.stream().map(Sent::to).toList());
+        Sent email = sent.get(1);
         assertEquals("[QC] Đêm phim gia đình", email.subject());
         String link = "https://cinema.example/email/unsubscribe?token=" + consents.token(agreed.getUserId());
         for (String expected : List.of("cid:cosmos-logo", "Xin chào Khách agreed", "Đoạn một<br>dòng hai", "Đoạn hai",
                 "href=\"https://cinema.example/booking\"", "Xem lịch chiếu", "src=\"https://img.example/a.jpg\"",
-                "quyền từ chối tất cả", "href=\"" + link + "\"", "trả lời email này", "0900 000 000")) {
+                "vì có tài khoản tại COSMOS Cinema", "quyền từ chối tất cả", "href=\"" + link + "\"", "trả lời email này", "0900 000 000")) {
             assertTrue(email.html().contains(expected), expected);
         }
         assertEquals("<" + link + ">", email.headers().get("List-Unsubscribe"));
         assertEquals("List-Unsubscribe=One-Click", email.headers().get("List-Unsubscribe-Post"));
         var item = service.history().getFirst();
-        assertEquals(List.of(id, 1L, 1L, 0L), List.of(item.id(), item.total(), item.sent(), item.failed()));
+        assertEquals(List.of(id, 3L, 3L, 0L), List.of(item.id(), item.total(), item.sent(), item.failed()));
         assertEquals(Status.DONE, item.status());
     }
 
     @Test
-    void serviceMessagesReachAllConfirmedCustomersWithoutALabelAndCanBeLimitedToBuyers() {
-        customer("one");
-        User buyer = customer("buyer");
-        tx.executeWithoutResult(status -> {
-            var booking = new Booking(); booking.setUser(em.getReference(User.class, buyer.getUserId()));
-            booking.setBookingDate(LocalDateTime.now()); booking.setStatus("Confirmed"); em.persist(booking);
-        });
+    void serviceMessagesReachAllCustomersWithoutALabelAndCanBeLimitedToChosenOnes() {
+        User one = customer("one"), other = customer("other"), refused = customer("refused");
+        consents.change(refused.getUserId(), false);
+        awaitSent(1);
+        sent.clear();
         publish(form(Kind.SERVICE));
         mailer.run();
-        assertEquals(2, sent.size());
+        assertEquals(3, sent.size());
         assertEquals("Đêm phim gia đình", sent.getFirst().subject());
         assertTrue(sent.getFirst().headers().isEmpty());
         assertFalse(sent.getFirst().html().contains("unsubscribe"));
 
         sent.clear();
-        AnnouncementRequest buyers = form(Kind.SERVICE); buyers.setAudience(Audience.BUYERS);
-        publish(buyers);
+        AnnouncementRequest chosen = chosen(Kind.EVENT, one, refused, admin);
+        chosen.setRecipientIds(chosen.getRecipientIds() + ",999999," + one.getUserId());
+        int id = publish(chosen);
+        assertEquals(0, sent.size());
         mailer.run();
-        assertEquals(List.of(buyer.getEmail()), sent.stream().map(Sent::to).toList());
+        assertEquals(List.of(one.getEmail()), sent.stream().map(Sent::to).toList(), "Chosen, a customer and not refused");
+        assertEquals(List.of(2L, 1L, 1L), List.of(counts().total(), counts().sent(), counts().skipped()));
+
+        AnnouncementRequest again = service.load(id).orElseThrow();
+        assertNull(again.getId());
+        assertEquals(Audience.SELECTED, again.getAudience());
+        assertEquals(Set.of(one.getUserId(), refused.getUserId()), numbers(again));
+        assertFalse(numbers(again).contains(other.getUserId()));
+    }
+
+    @Test
+    void aDraftRemembersTheChosenAccountsAndSendsNothingUntilItIsSent() {
+        User one = customer("one"), two = customer("two"), three = customer("three");
+        int id = service.save(chosen(Kind.EVENT, one, two), admin.getUserId());
+        mailer.run();
+        assertEquals(0, sent.size());
+        AnnouncementRequest draft = service.load(id).orElseThrow();
+        assertEquals(Set.of(one.getUserId(), two.getUserId()), numbers(draft));
+
+        draft.setRecipientIds(two.getUserId() + ", " + three.getUserId());
+        assertEquals(id, service.save(draft, admin.getUserId()));
+        assertEquals(2, service.review(id).orElseThrow().recipients());
+        draft.setAudience(Audience.ALL);
+        service.save(draft, admin.getUserId());
+        assertEquals(3, service.review(id).orElseThrow().recipients());
+        draft.setAudience(Audience.SELECTED); draft.setRecipientIds("");
+        service.save(draft, admin.getUserId());
+        assertThrows(InvalidAnnouncement.class, () -> service.send(id));
+        assertThrows(InvalidAnnouncement.class, () -> service.requireRecipients(draft));
+        draft.setRecipientIds("1;drop");
+        assertThrows(InvalidAnnouncement.class, () -> service.save(draft, admin.getUserId()));
+        draft.setRecipientIds(String.join(",", java.util.stream.IntStream.rangeClosed(100_000, 103_000).mapToObj(String::valueOf).toList()) + "," + three.getUserId());
+        service.save(draft, admin.getUserId());
+        service.send(id);
+        mailer.run();
+        assertEquals(List.of(three.getEmail()), sent.stream().map(Sent::to).toList());
+    }
+
+    @Test
+    void theListShowsEveryCustomerAndNobodyElse() throws Exception {
+        User buyer = customer("buyer"), refused = customer("refused");
+        account("new", "KhachHang", true, false);
+        account("staff", "Staff", true, true);
+        account("blocked", "KhachHang", false, true);
+        consents.refuseAtRegistration(refused.getEmail());
+        tx.executeWithoutResult(status -> {
+            var booking = new Booking(); booking.setUser(em.getReference(User.class, buyer.getUserId()));
+            booking.setBookingDate(LocalDateTime.now()); booking.setStatus("Confirmed"); em.persist(booking);
+        });
+        String mine = "$[?(@.email == '%s')]";
+        mvc.perform(asAdmin(session(admin), get("/admin/announcements/customers"))).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath(mine + ".buyer", buyer.getEmail()).value(true))
+                .andExpect(jsonPath(mine + ".refused", buyer.getEmail()).value(false))
+                .andExpect(jsonPath(mine + ".refused", refused.getEmail()).value(true))
+                .andExpect(jsonPath(mine + ".confirmed", "khach-new@example.com").value(false))
+                .andExpect(jsonPath(mine + ".active", "khach-blocked@example.com").value(false))
+                .andExpect(content().string(not(anyOf(containsString("khach-staff"), containsString(admin.getEmail())))))
+                .andExpect(content().string(not(containsStringIgnoringCase("password"))));
+        mvc.perform(get("/admin/announcements/customers").with(user("staff").roles("Staff"))).andExpect(status().isForbidden());
+        mvc.perform(get("/admin/announcements/customers").with(user("c").roles("KhachHang"))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -163,7 +228,7 @@ class AnnouncementIntegrationTests {
     @Test
     void stoppingAndRefusingTakeEffectForEmailsThatHaveNotLeft() {
         List<User> customers = new ArrayList<>();
-        for (int i = 0; i < 6; i++) { customers.add(customer("c" + i)); consents.change(customers.get(i).getUserId(), true); }
+        for (int i = 0; i < 6; i++) customers.add(customer("c" + i));
         int id = publish(form(Kind.EVENT));
         mailer.run();
         assertEquals(4, sent.size());
@@ -249,26 +314,31 @@ class AnnouncementIntegrationTests {
 
     @Test
     void theAdminWritesReviewsAndSendsOnPages() throws Exception {
-        consents.change(customer("one").getUserId(), true);
-        customer("two");
+        customer("one");
+        consents.refuseAtRegistration(customer("two").getEmail());
+        account("three", "KhachHang", true, false);
         var session = session(admin);
         String page = mvc.perform(asAdmin(session, get("/admin/announcements"))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(page.contains("Xem lại và gửi") && page.contains("Chưa có thông báo nào"));
 
-        String location = mvc.perform(asAdmin(session, submit("review"))).andExpect(status().is3xxRedirection())
+        mvc.perform(asAdmin(session, submit("review").param("audience", "SELECTED").param("recipientIds", ""))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa có người nhận email")));
+        assertTrue(service.history().isEmpty());
+        String location = mvc.perform(asAdmin(session, submit("review").param("audience", "ALL"))).andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         int id = service.history().getFirst().id();
         assertEquals("/admin/announcements?id=" + id + "&review=true", location);
         mvc.perform(asAdmin(session, get(location))).andExpect(status().isOk())
-                .andExpect(content().string(allOf(containsString("Gửi cho 1 người"), containsString("Gửi tới 1 người"))));
+                .andExpect(content().string(allOf(containsString("Gửi cho 2 người"), containsString("Gửi tới 2 người"),
+                        containsString("Trong đó có 1 khách chưa xác nhận email"), containsString("khách đã ngừng nhận email quảng cáo"))));
         mvc.perform(asAdmin(session, post("/admin/announcements/send").param("id", "" + id))).andExpect(status().is3xxRedirection());
         mvc.perform(asAdmin(session, post("/admin/announcements/send").param("id", "" + id)))
                 .andExpect(flash().attribute("errorMessage", containsString("đã được gửi")));
         mailer.run();
-        assertEquals(1, sent.size());
+        assertEquals(2, sent.size());
         mvc.perform(asAdmin(session, get("/admin/announcements").param("id", "" + id))).andExpect(status().isOk())
-                .andExpect(content().string(allOf(containsString("1/1"), containsString("Dùng lại"), containsString("Đã xong"))));
+                .andExpect(content().string(allOf(containsString("2/2"), containsString("Dùng lại"), containsString("Đã xong"))));
 
         sent.clear();
         mvc.perform(asAdmin(session, submit("test"))).andExpect(status().isOk())
@@ -277,7 +347,7 @@ class AnnouncementIntegrationTests {
         assertEquals("[Gửi thử] [QC] Tiêu đề", sent.getFirst().subject());
         mvc.perform(asAdmin(session, post("/admin/announcements/withdraw").param("email", " KHACH-ONE@example.com ")))
                 .andExpect(flash().attribute("successMessage", containsString("Đã ngừng gửi")));
-        assertEquals(0L, (long) tx.execute(status -> em.createQuery("select count(c) from MarketingConsent c where c.withdrawnAtUtc is null", Long.class).getSingleResult()));
+        assertEquals(2L, (long) tx.execute(status -> em.createQuery("select count(c) from MarketingConsent c where c.withdrawnAtUtc is not null", Long.class).getSingleResult()));
     }
 
     @Test
@@ -306,9 +376,10 @@ class AnnouncementIntegrationTests {
         refused(form -> form.setLink("999999"));
         refused(form -> { form.setOnWeb(false); form.setByEmail(false); });
         refused(form -> form.setWebUntil(Vietnam.today().minusDays(1)));
-        for (int i = 0; i < 3; i++) publish(form(Kind.EVENT));
-        int fourth = service.save(form(Kind.EVENT), admin.getUserId());
-        assertThrows(InvalidAnnouncement.class, () -> service.send(fourth));
+        customer("one");
+        for (int i = 0; i < 20; i++) publish(form(Kind.EVENT));
+        int tooMany = service.save(form(Kind.EVENT), admin.getUserId());
+        assertThrows(InvalidAnnouncement.class, () -> service.send(tooMany));
         assertDoesNotThrow(() -> publish(form(Kind.SERVICE)));
         AnnouncementRequest later = form(Kind.EVENT); later.setSendAt(Vietnam.now().plusDays(2));
         assertDoesNotThrow(() -> publish(later));
@@ -317,22 +388,21 @@ class AnnouncementIntegrationTests {
     @Test
     void theLinkInAnEmailWorksWithoutSigningInButOnlyAfterAConfirmation() throws Exception {
         User customer = customer("one");
-        consents.change(customer.getUserId(), true);
         String token = consents.token(customer.getUserId());
         mvc.perform(get("/email/unsubscribe").param("token", token)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ngừng nhận tất cả")));
-        assertTrue(consents.hasConsented(customer.getUserId()), "Opening the link changes nothing");
+        assertTrue(consents.receives(customer.getUserId()), "Opening the link changes nothing");
         String forged = (customer.getUserId() + 1) + token.substring(token.indexOf('.'));
         for (String wrong : List.of(forged, "", "x", "1.", token + "A", ".")) {
             mvc.perform(post("/email/unsubscribe").param("token", wrong)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("Liên kết không đúng")));
         }
-        assertTrue(consents.hasConsented(customer.getUserId()));
+        assertTrue(consents.receives(customer.getUserId()));
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/email/unsubscribe").param("token", token).param("List-Unsubscribe", "One-Click"))
                     .andExpect(status().isOk()).andExpect(content().string(containsString("Đã ngừng gửi")));
         }
-        assertFalse(consents.hasConsented(customer.getUserId()));
+        assertFalse(consents.receives(customer.getUserId()));
         awaitSent(1);
         Thread.sleep(200);
         assertEquals(1, sent.size(), "Confirmed exactly once");
@@ -343,11 +413,14 @@ class AnnouncementIntegrationTests {
     void customersChangeTheirChoiceOnTheProfileAndOnlyTheAdminSeesTheAdminPages() throws Exception {
         User customer = customer("one");
         var session = session(customer);
-        mvc.perform(as(customer, session, get("/account/profile"))).andExpect(content().string(containsString("Đồng ý nhận")));
-        mvc.perform(as(customer, session, post("/account/marketing-consent").with(csrf()).param("agree", "true")))
-                .andExpect(redirectedUrl("/account/profile"));
-        assertTrue(consents.hasConsented(customer.getUserId()));
         mvc.perform(as(customer, session, get("/account/profile"))).andExpect(content().string(containsString("Ngừng nhận")));
+        for (boolean agrees : new boolean[]{false, true}) {
+            mvc.perform(as(customer, session, post("/account/marketing-consent").with(csrf()).param("agree", "" + agrees)))
+                    .andExpect(redirectedUrl("/account/profile"));
+            assertEquals(agrees, consents.receives(customer.getUserId()));
+            mvc.perform(as(customer, session, get("/account/profile")))
+                    .andExpect(content().string(containsString(agrees ? "Ngừng nhận" : "Nhận lại")));
+        }
         mvc.perform(as(customer, session, post("/account/marketing-consent").param("agree", "false"))).andExpect(status().isForbidden());
         mvc.perform(post("/account/marketing-consent").with(csrf()).param("agree", "true")).andExpect(redirectedUrl("/account/login"));
         for (String path : List.of("save", "preview", "send", "stop", "hide", "withdraw")) {
@@ -358,19 +431,21 @@ class AnnouncementIntegrationTests {
     }
 
     @Test
-    void registrationAsksWithoutChoosingInAdvance() throws Exception {
+    void registrationSaysThatEmailsWillComeAndLetsTheCustomerRefuse() throws Exception {
         String html = mvc.perform(get("/account/register")).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        var box = java.util.regex.Pattern.compile("<input type=\"checkbox\"[^>]*marketingConsent[^>]*>").matcher(html);
+        var box = java.util.regex.Pattern.compile("<input type=\"checkbox\"[^>]*marketingRefused[^>]*>").matcher(html);
         assertTrue(box.find());
         assertFalse(box.group().contains("checked"));
-        for (boolean agrees : new boolean[]{true, false}) {
-            String email = "new" + agrees + "@example.com";
+        assertTrue(html.contains("Nếu không chọn, COSMOS Cinema sẽ gửi"));
+        for (boolean refuses : new boolean[]{true, false}) {
+            String email = "new" + refuses + "@example.com";
             var request = post("/account/register").with(csrf()).param("fullName", "Khách Mới").param("phoneNumber", "0901234567")
                     .param("email", email).param("dateOfBirth", "2000-01-01").param("password", "Password!1").param("confirmPassword", "Password!1");
-            mvc.perform(agrees ? request.param("marketingConsent", "true") : request).andExpect(status().is3xxRedirection());
+            mvc.perform(refuses ? request.param("marketingRefused", "true") : request).andExpect(status().is3xxRedirection());
             Integer id = tx.execute(status -> em.createQuery("select u.userId from User u where u.email = :e", Integer.class).setParameter("e", email).getSingleResult());
-            assertEquals(agrees, consents.hasConsented(id));
+            assertEquals(!refuses, consents.receives(id));
         }
+        assertTrue(sent.stream().noneMatch(email -> email.subject().contains("Đã ngừng gửi")), "Nothing to confirm yet");
     }
 
     @Test
@@ -395,11 +470,39 @@ class AnnouncementIntegrationTests {
         assertTrue(tables.isPresent());
     }
 
+    @Test
+    void theReviewWarnsAboutPeopleWhoHaveThreeAdvertisingEmailsWithinADay() throws Exception {
+        User often = customer("often"), rarely = customer("rarely");
+        for (int i = 0; i < 3; i++) publish(i < 2 ? form(Kind.EVENT) : chosen(Kind.EVENT, often));
+        publish(form(Kind.SERVICE));
+        for (int i = 0; i < 2; i++) mailer.run();
+        int next = service.save(form(Kind.EVENT), admin.getUserId());
+        assertEquals(1, service.review(next).orElseThrow().saturated());
+        mvc.perform(asAdmin(session(admin), get("/admin/announcements").param("id", "" + next).param("review", "true")))
+                .andExpect(content().string(containsString("1 khách đã nhận đủ 3 email quảng cáo")));
+        assertEquals(0, service.review(service.save(chosen(Kind.EVENT, rarely), admin.getUserId())).orElseThrow().saturated());
+        assertEquals(0, service.review(service.save(form(Kind.SERVICE), admin.getUserId())).orElseThrow().saturated());
+        AnnouncementRequest later = form(Kind.EVENT); later.setSendAt(Vietnam.now().plusDays(2));
+        assertEquals(0, service.review(service.save(later, admin.getUserId())).orElseThrow().saturated());
+        assertDoesNotThrow(() -> service.send(next), "Only a warning");
+    }
+
     private AnnouncementRequest form(Kind kind) {
         var form = new AnnouncementRequest();
         form.setKind(kind); form.setTitle("Đêm phim  gia đình"); form.setBody("Đoạn một\r\ndòng hai\r\n\r\nĐoạn hai");
-        form.setImageUrl("https://img.example/a.jpg"); form.setLink("schedule"); form.setByEmail(true);
+        form.setImageUrl("https://img.example/a.jpg"); form.setLink("schedule"); form.setByEmail(true); form.setAudience(Audience.ALL);
         return form;
+    }
+
+    private AnnouncementRequest chosen(Kind kind, User... accounts) {
+        AnnouncementRequest form = form(kind);
+        form.setAudience(Audience.SELECTED);
+        form.setRecipientIds(String.join(",", Arrays.stream(accounts).map(account -> "" + account.getUserId()).toList()));
+        return form;
+    }
+
+    private static Set<Integer> numbers(AnnouncementRequest form) {
+        return Arrays.stream(form.getRecipientIds().split(",")).map(Integer::valueOf).collect(java.util.stream.Collectors.toSet());
     }
 
     private int publish(AnnouncementRequest form) {
