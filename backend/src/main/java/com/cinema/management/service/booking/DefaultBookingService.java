@@ -325,40 +325,42 @@ public class DefaultBookingService implements BookingService {
                 : invalid(Status.INVALID, "Vui lòng chọn từ 1 đến 5 ghế.");
     }
 
+    /**
+     * Runs on every seat click, so it uses as few database round trips as possible. The default isolation level is
+     * enough here: the row locks on the hold and the showtime put competing clicks and payments in line, each check
+     * is read after those locks are taken, and the primary key (showtime, seat) refuses a second holder.
+     */
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    @Transactional
     public SeatHoldResult updateSeat(UUID holdId, int seatId, boolean select) {
         BookingHold hold = mutableHoldForUpdate(holdId);
         if (hold == null || hold.getShowtime() == null) {
             return new SeatHoldResult(Status.EXPIRED, false, "Phiên giữ chỗ đã hết hạn.");
         }
-        Showtime showtime = showtimes.findByIdForUpdate(hold.getShowtime().getShowtimeId()).orElse(null);
+        Integer showtimeId = hold.getShowtime().getShowtimeId();
+        if (!select) {
+            seatHolds.deleteSeat(holdId, showtimeId, seatId);
+            return new SeatHoldResult(Status.SUCCESS, false, null);
+        }
+        Showtime showtime = showtimes.findByIdForUpdate(showtimeId).orElse(null);
         // The locked showtime keeps other customers from taking its seats until this transaction ends.
         SeatCheckData seat = showtime == null ? null
-                : seats.findCheckData(seatId, showtime.getShowtimeId(), holdId).orElse(null);
+                : seats.findCheckData(seatId, showtimeId, holdId).orElse(null);
         if (seat == null || !seat.roomId().equals(showtime.getRoom().getRoomId())) {
             return new SeatHoldResult(Status.INVALID, false, "Ghế không hợp lệ.");
         }
-        BookingSeatHold existing = seatHolds.findByShowtimeIdAndSeatId(showtime.getShowtimeId(), seatId).orElse(null);
-        if (existing != null && !existing.getBookingHoldId().equals(holdId)) {
-            BookingHold blocking = holds.findByIdForUpdate(existing.getBookingHoldId()).orElse(null);
-            if (blocking != null && !isActive(blocking)) {
-                releaseHold(blocking, "Expired");
-                // Its row is gone; forget the loaded copy so the same seat can be inserted again.
-                entities.detach(existing);
-                existing = null;
-            }
+        if (holdId.equals(seat.holderId())) {
+            return new SeatHoldResult(Status.SUCCESS, true, null);
         }
-        if (!select) {
-            if (existing != null && existing.getBookingHoldId().equals(holdId)) {
-                seatHolds.delete(existing);
+        if (seat.holderId() != null) {
+            // Do not lock a hold that is still running: its payment locks hold then showtime, the reverse of the
+            // order here, and one of the two would be cancelled as a deadlock.
+            BookingHold blocking = isActive(seat.holderStatus(), seat.holderExpiresAtUtc()) ? null
+                    : holds.findByIdForUpdate(seat.holderId()).orElse(null);
+            if (blocking == null || isActive(blocking)) {
+                return new SeatHoldResult(Status.CONFLICT, false, "Ghế vừa được người khác giữ.");
             }
-            return new SeatHoldResult(Status.SUCCESS, false, null);
-        }
-        if (existing != null) {
-            return existing.getBookingHoldId().equals(holdId)
-                    ? new SeatHoldResult(Status.SUCCESS, true, null)
-                    : new SeatHoldResult(Status.CONFLICT, false, "Ghế vừa được người khác giữ.");
+            releaseHold(blocking, "Expired");
         }
         if (seat.seatsInHold() >= MAXIMUM_SEATS) {
             return new SeatHoldResult(Status.INVALID, false, "Chỉ được chọn tối đa 5 ghế.");
@@ -819,8 +821,11 @@ public class DefaultBookingService implements BookingService {
     }
 
     private boolean isActive(BookingHold hold) {
-        return hold != null && hold.getExpiresAtUtc() != null && hold.getExpiresAtUtc().isAfter(Instant.now())
-                && ACTIVE_HOLD_STATUSES.contains(hold.getStatus());
+        return hold != null && isActive(hold.getStatus(), hold.getExpiresAtUtc());
+    }
+
+    private boolean isActive(String status, Instant expiresAtUtc) {
+        return expiresAtUtc != null && expiresAtUtc.isAfter(Instant.now()) && ACTIVE_HOLD_STATUSES.contains(status);
     }
 
     private boolean isMutable(BookingHold hold) { return isActive(hold) && "Pending".equals(hold.getStatus()); }

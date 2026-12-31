@@ -26,8 +26,12 @@ public interface SeatRepository extends JpaRepository<Seat, Integer> {
             select new com.cinema.management.repository.booking.projection.SeatCheckData(
                 s.room.roomId, p.multiplier,
                 (select count(h) from BookingSeatHold h where h.bookingHoldId = :holdId),
-                (select count(t) from Ticket t where t.showtime.showtimeId = :showtimeId and t.seat.seatId = :seatId))
-            from Seat s left join s.seatTypePricing p where s.seatId = :seatId
+                (select count(t) from Ticket t where t.showtime.showtimeId = :showtimeId and t.seat.seatId = :seatId),
+                holder.bookingHoldId, holderHold.status, holderHold.expiresAtUtc)
+            from Seat s left join s.seatTypePricing p
+            left join BookingSeatHold holder on holder.showtimeId = :showtimeId and holder.seatId = s.seatId
+            left join holder.bookingHold holderHold
+            where s.seatId = :seatId
             """)
     Optional<SeatCheckData> findCheckData(@Param("seatId") Integer seatId, @Param("showtimeId") Integer showtimeId,
                                           @Param("holdId") UUID holdId);

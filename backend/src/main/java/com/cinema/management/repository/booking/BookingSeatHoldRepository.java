@@ -43,12 +43,19 @@ public interface BookingSeatHoldRepository
     List<IdCount> countTakenSeatsByShowtimeIds(@Param("showtimeIds") Collection<Integer> showtimeIds);
 
     boolean existsByShowtimeIdAndSeatId(Integer showtimeId, Integer seatId);
-    Optional<BookingSeatHold> findByShowtimeIdAndSeatId(Integer showtimeId, Integer seatId);
     List<BookingSeatHold> findByBookingHoldId(UUID bookingHoldId);
     /** One DELETE for the whole hold; entities already loaded in this transaction are not detached. */
     @Modifying(flushAutomatically = true)
     @Query("delete from BookingSeatHold h where h.bookingHoldId = :holdId")
     void deleteByBookingHoldId(@Param("holdId") UUID bookingHoldId);
+
+    /** Gives back one seat, only if this hold has it. */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            delete from BookingSeatHold h
+            where h.showtimeId = :showtimeId and h.seatId = :seatId and h.bookingHoldId = :holdId
+            """)
+    void deleteSeat(@Param("holdId") UUID holdId, @Param("showtimeId") Integer showtimeId, @Param("seatId") Integer seatId);
 
     @Query("""
             select h.seatId from BookingSeatHold h

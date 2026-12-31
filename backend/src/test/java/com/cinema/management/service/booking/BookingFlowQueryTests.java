@@ -80,14 +80,32 @@ class BookingFlowQueryTests {
     }
 
     @Test
-    void choosingASeatNeedsFiveStatementsAndKeepsThePriceOfItsType() {
+    void choosingASeatNeedsFourStatementsAndKeepsThePriceOfItsType() {
         UUID hold = hold(customer, 600);
         reset();
         assertEquals(Status.SUCCESS, service.updateSeat(hold, seats.getFirst().getSeatId(), true).status());
         em.flush();
-        assertEquals(5, statistics.getPrepareStatementCount(), "Hold, showtime, seat checks, current holder, insert");
+        assertEquals(4, statistics.getPrepareStatementCount(), "Hold, showtime, seat checks, insert");
         em.clear();
         assertEquals(0, new BigDecimal("90000").compareTo(heldSeats(hold).getFirst().getUnitPrice()));
+    }
+
+    @Test
+    void givingASeatBackNeedsTwoStatementsAndNeverTouchesAnotherCustomersSeat() {
+        UUID hold = hold(customer, 600), other = hold(user("other@example.com"), 600);
+        int mine = seats.getFirst().getSeatId(), theirs = seats.get(1).getSeatId();
+        reset();
+        assertEquals(Status.SUCCESS, service.updateSeat(hold, mine, true).status());
+        assertEquals(Status.SUCCESS, service.updateSeat(other, theirs, true).status());
+        reset();
+        var result = service.updateSeat(hold, mine, false);
+        assertEquals(Status.SUCCESS, result.status());
+        assertFalse(result.selected());
+        assertEquals(2, statistics.getPrepareStatementCount(), "Hold, delete");
+        service.updateSeat(hold, theirs, false);
+        reset();
+        assertTrue(heldSeats(hold).isEmpty());
+        assertEquals(1, heldSeats(other).size());
     }
 
     @Test
@@ -107,7 +125,10 @@ class BookingFlowQueryTests {
         int seatId = seats.getFirst().getSeatId();
         reset();
         assertEquals(Status.SUCCESS, service.updateSeat(expired, seatId, true).status());
+        reset();
         assertEquals(Status.CONFLICT, service.updateSeat(hold, seatId, true).status());
+        assertEquals(3, statistics.getPrepareStatementCount(),
+                "The other customer's running hold is not locked, so their payment cannot deadlock with this click");
         em.find(BookingHold.class, expired).setExpiresAtUtc(Instant.now().minusSeconds(5));
         reset();
         assertEquals(Status.SUCCESS, service.updateSeat(hold, seatId, true).status());
