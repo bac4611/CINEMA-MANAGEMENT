@@ -198,6 +198,8 @@
             const select = wants(seat);
             try {
                 if (await send(seat, select)) saved.add(seat); else saved.delete(seat);
+                // The home and movie pages may have just learnt that there was no open order.
+                try { sessionStorage.removeItem('cosmos.no-pending-payment'); } catch (e) { /* Private mode. */ }
             } catch (failure) {
                 // Go back to what the server last confirmed, and let the customer look before moving on.
                 seat.classList.toggle('selected', saved.has(seat));

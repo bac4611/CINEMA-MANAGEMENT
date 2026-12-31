@@ -4,7 +4,7 @@ import com.cinema.management.model.entity.booking.BookingSeatHold;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import com.cinema.management.repository.theater.projection.IdCount;
-import com.cinema.management.repository.booking.projection.HeldSeatData;
+import com.cinema.management.repository.booking.projection.HeldItemData;
 import com.cinema.management.repository.booking.projection.SeatHolderData;
 import java.time.Instant;
 
@@ -36,13 +36,17 @@ public interface BookingSeatHoldRepository
             """)
     long countFreeSeats(@Param("showtimeId") Integer showtimeId, @Param("userId") Integer userId, @Param("now") Instant now);
 
+    /** The seats and the combos of a hold in one round trip. */
     @Query("""
-            select new com.cinema.management.repository.booking.projection.HeldSeatData(
-                h.seatId, s.seatCode, s.seatType, h.unitPrice)
-            from BookingSeatHold h join h.seat s
-            where h.bookingHoldId = :holdId order by s.seatCode
+            select new com.cinema.management.repository.booking.projection.HeldItemData(
+                true, h.seatId, s.seatCode, h.unitPrice, 1)
+            from BookingSeatHold h join h.seat s where h.bookingHoldId = :holdId
+            union all
+            select new com.cinema.management.repository.booking.projection.HeldItemData(
+                false, h.comboId, c.comboName, h.unitPrice, h.quantity)
+            from BookingComboHold h left join h.combo c where h.bookingHoldId = :holdId
             """)
-    List<HeldSeatData> findHeldSeatData(@Param("holdId") UUID holdId);
+    List<HeldItemData> findHeldItems(@Param("holdId") UUID holdId);
 
     /** Sold and actively held seats; a showtime can appear once for each. */
     @Query("""

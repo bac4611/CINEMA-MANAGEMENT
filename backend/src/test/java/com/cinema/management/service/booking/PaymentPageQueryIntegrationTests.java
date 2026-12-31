@@ -50,7 +50,7 @@ class PaymentPageQueryIntegrationTests {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 5})
-    void paymentPageUsesThreeQueriesWithMoreSeatsAndCombos(int items) {
+    void paymentPageUsesTwoQueriesWithMoreSeatsAndCombos(int items) {
         Fixture f = fixture(items);
         Statistics stats = reset();
         var result = service.getPaymentPage(f.user.getUserId(), f.intent.getPaymentReference());
@@ -74,19 +74,19 @@ class PaymentPageQueryIntegrationTests {
         for (Class<?> type : List.of(Seat.class, Combo.class, BookingSeatHold.class, BookingComboHold.class, Ticket.class)) {
             assertEquals(0, stats.getEntityStatistics(type.getName()).getLoadCount(), type.getSimpleName());
         }
-        assertEquals(3, stats.getPrepareStatementCount(), "No per-seat/per-combo SQL or lazy model reads");
+        assertEquals(2, stats.getPrepareStatementCount(), "No per-seat/per-combo SQL or lazy model reads");
         assertEquals(0, stats.getEntityUpdateCount()); assertEquals(0, stats.getEntityInsertCount());
     }
 
     @Test
-    void noCombosStillUsesThreeQueriesAndKeepsZeroSubtotal() {
+    void noCombosStillUsesTwoQueriesAndKeepsZeroSubtotal() {
         Fixture f = fixture(1);
         em.createQuery("delete from BookingComboHold h where h.bookingHoldId=:id")
                 .setParameter("id", f.hold.getBookingHoldId()).executeUpdate();
         Statistics stats = reset();
         var model = service.getPaymentPage(f.user.getUserId(), f.intent.getPaymentReference()).model();
         assertTrue(model.getConcessions().isEmpty()); assertEquals(BigDecimal.ZERO, model.getConcessionSubtotal());
-        assertEquals(3, stats.getPrepareStatementCount());
+        assertEquals(2, stats.getPrepareStatementCount());
     }
 
     @Test
@@ -139,7 +139,7 @@ class PaymentPageQueryIntegrationTests {
     }
 
     @Test
-    void actualQrPageRendersWithThreeQueriesAndExistingAuthentication() throws Exception {
+    void actualQrPageRendersWithTwoQueriesAndExistingAuthentication() throws Exception {
         Fixture f = fixture(2); Statistics stats = reset();
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         String html = mvc.perform(get("/booking/payment").with(user(f.user.getEmail()).roles("KhachHang"))
@@ -151,7 +151,7 @@ class PaymentPageQueryIntegrationTests {
             assertTrue(html.replace("\\/", "/").contains(expected), expected);
         }
         assertFalse(html.contains("action=\"/booking/complete-dev-payment\""));
-        assertEquals(3, stats.getPrepareStatementCount(), "Authenticated rendering must not add lazy SQL");
+        assertEquals(2, stats.getPrepareStatementCount(), "Authenticated rendering must not add lazy SQL");
     }
 
     private Fixture fixture(int items) {

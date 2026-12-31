@@ -17,7 +17,7 @@
             <h1 id="profile-title" th:text="${user.fullName}">Khách hàng COSMOS</h1>
             <div class="profile-card__meta"><span th:text="${user.email}">email</span><span th:text="${user.phoneNumber}">phone</span></div>
             <dl class="profile-card__facts">
-                <div><dt>Vai trò</dt><dd th:text="${session.UserRole != null ? session.UserRole : 'KhachHang'}">KhachHang</dd></div>
+                <div><dt>Vai trò</dt><dd th:text="${session.UserRole == 'Admin' ? 'Quản trị viên' : session.UserRole == 'Staff' ? 'Nhân viên' : 'Khách hàng'}">Khách hàng</dd></div>
                 <div><dt>Ngày sinh</dt><dd th:text="${user.dateOfBirth != null ? #temporals.format(user.dateOfBirth,'dd/MM/yyyy') : 'Chưa cập nhật'}">--</dd></div>
                 <div><dt>Lượt đặt vé</dt><dd th:text="${#lists.size(user.bookings)}">0</dd></div>
             </dl>
@@ -47,9 +47,10 @@
                         </dl>
                     </div>
                     <div class="pending-order__actions">
-                        <form th:action="@{/booking/resume-payment}" method="post">
+                        <form th:action="@{/booking/resume-payment}" method="post"
+                              th:attr="data-payment-action=@{/booking/resume-payment},data-held-action=@{/booking/resume-hold}">
                             <input type="hidden" name="paymentReference" data-pending-reference>
-                            <button type="submit" class="profile-primary-button">Tiếp tục thanh toán</button>
+                            <button type="submit" class="profile-primary-button" data-pending-continue>Tiếp tục thanh toán</button>
                         </form>
                         <button type="button" class="profile-secondary-button" data-pending-cancel data-open-modal="cancelOrderModal">Hủy đơn</button>
                     </div>
@@ -63,7 +64,7 @@
                 </div>
                 <p class="profile-empty" th:if="${#lists.isEmpty(user.bookings)}">Vé sẽ xuất hiện tại đây sau khi bạn hoàn tất đặt vé.</p>
                 <div class="recent-ticket__facts" th:if="${!#lists.isEmpty(user.bookings)}" th:with="latest=${user.bookings[0]}">
-                    <div><span>Ngày đặt</span><strong th:text="${#temporals.format(latest.bookingDate,'dd/MM/yyyy HH:mm')}">--</strong></div>
+                    <div><span>Ngày đặt</span><strong th:text="${T(com.cinema.management.util.Vietnam).moment(latest.bookingDate)}">--</strong></div>
                     <div><span>Số vé</span><strong th:text="${#lists.size(latest.tickets)}">0</strong></div>
                     <div><span>Thanh toán</span><strong th:text="${#numbers.formatDecimal(latest.totalAmount,0,'POINT',0,'COMMA') + ' ₫'}">0 ₫</strong></div>
                 </div>
@@ -76,12 +77,12 @@
                 <div class="booking-table-wrap" th:if="${!#lists.isEmpty(user.bookings)}"><table class="booking-table">
                     <thead><tr><th>Mã đơn</th><th>Phim</th><th>Ngày đặt</th><th>Ghế</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
                     <tbody><tr th:each="booking : ${user.bookings}">
-                        <td th:text="'#' + ${booking.bookingId}">#1</td>
-                        <td th:text="${!#lists.isEmpty(booking.tickets) and booking.tickets[0].showtime != null and booking.tickets[0].showtime.movie != null ? booking.tickets[0].showtime.movie.title : 'Chưa có thông tin'}">Phim</td>
-                        <td th:text="${#temporals.format(booking.bookingDate,'dd/MM/yyyy HH:mm')}">--</td>
-                        <td><span th:each="ticket, stat : ${booking.tickets}" th:text="${(stat.first ? '' : ', ') + (ticket.seat != null ? ticket.seat.seatCode : '--')}">A1</span></td>
-                        <td th:text="${#numbers.formatDecimal(booking.totalAmount,0,'POINT',0,'COMMA') + ' ₫'}">0 ₫</td>
-                        <td><span class="profile-status" th:text="${booking.status}">Confirmed</span></td>
+                        <td data-label="Mã đơn" th:text="'#' + ${booking.bookingId}">#1</td>
+                        <td data-label="Phim" th:text="${!#lists.isEmpty(booking.tickets) and booking.tickets[0].showtime != null and booking.tickets[0].showtime.movie != null ? booking.tickets[0].showtime.movie.title : 'Chưa có thông tin'}">Phim</td>
+                        <td data-label="Ngày đặt" th:text="${T(com.cinema.management.util.Vietnam).moment(booking.bookingDate)}">--</td>
+                        <td data-label="Ghế"><span><span th:each="ticket, stat : ${booking.tickets}" th:text="${(stat.first ? '' : ', ') + (ticket.seat != null ? ticket.seat.seatCode : '--')}">A1</span></span></td>
+                        <td data-label="Tổng tiền" th:text="${#numbers.formatDecimal(booking.totalAmount,0,'POINT',0,'COMMA') + ' ₫'}">0 ₫</td>
+                        <td data-label="Trạng thái"><span class="profile-status" th:text="${booking.status == 'Confirmed' ? 'Đã thanh toán' : booking.status}">Đã thanh toán</span></td>
                     </tr></tbody>
                 </table></div>
             </section>
@@ -91,11 +92,12 @@
     <div class="profile-modal" id="cancelOrderModal" hidden role="dialog" aria-modal="true" aria-labelledby="cancel-order-title"><div class="profile-modal__dialog">
         <div class="profile-modal__header"><div><span class="profile-kicker">Đơn chờ thanh toán</span><h2 id="cancel-order-title">Hủy đơn này?</h2></div>
             <button type="button" class="profile-modal__close" data-close-modal aria-label="Đóng">×</button></div>
-        <form th:action="@{/booking/cancel-payment}" method="post">
+        <form th:action="@{/booking/cancel-payment}" method="post"
+              th:attr="data-payment-action=@{/booking/cancel-payment},data-held-action=@{/booking/cancel-hold}">
             <input type="hidden" name="paymentReference" data-pending-reference>
             <div class="profile-modal__body">
                 <p>Ghế và combo sẽ được hoàn lại cho khách khác.</p>
-                <p><strong>Nếu bạn đã chuyển khoản, đừng hủy.</strong> Hãy bấm “Tiếp tục thanh toán” để xem ngân hàng đã xác nhận chưa.</p>
+                <p data-pending-paid-warning><strong>Nếu bạn đã chuyển khoản, đừng hủy.</strong> Hãy bấm “Tiếp tục thanh toán” để xem ngân hàng đã xác nhận chưa.</p>
             </div>
             <div class="profile-modal__footer"><button type="button" class="profile-secondary-button" data-close-modal>Giữ đơn</button>
                 <button type="submit" class="profile-primary-button">Hủy đơn</button></div>

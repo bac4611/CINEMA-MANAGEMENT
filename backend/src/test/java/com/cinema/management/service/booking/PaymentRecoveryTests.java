@@ -135,15 +135,14 @@ class PaymentRecoveryTests {
     }
 
     @Test
-    void startingInAnotherBrowserGivesBackTheSeatsOfTheFirst() {
+    void startingInAnotherBrowserGoesOnWithTheSeatsOfTheFirst() {
         UUID first = select(customer, null).holdId();
         hold(first, 0);
-        UUID second = select(customer, null).holdId();
-        assertNotEquals(first, second);
-        hold(second, 0);
-        assertEquals(Status.EXPIRED, service.updateSeat(first, seats.get(1).getSeatId(), true).status());
+        assertEquals(first, select(customer, null).holdId(), "One hold for each customer, however many browsers");
         reset();
-        assertEquals("Cancelled", em.find(BookingHold.class, first).getStatus());
+        assertEquals("Pending", em.find(BookingHold.class, first).getStatus());
+        assertEquals(1L, em.createQuery("select count(h) from BookingHold h", Long.class).getSingleResult());
+        assertEquals(1L, em.createQuery("select count(h) from BookingSeatHold h", Long.class).getSingleResult());
     }
 
     @Test

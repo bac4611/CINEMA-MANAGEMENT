@@ -30,7 +30,6 @@ public interface BookingService {
     List<SeatHolderData> getSeatHolders(int showtimeId);
     Optional<BookingViewModel> getBookingView(UUID holdId, boolean requireSeats);
     Optional<BookingViewModel> getCheckoutView(UUID holdId);
-    ValidationResult validateSelectedSeats(UUID holdId);
     SeatHoldResult updateSeat(UUID holdId, int seatId, boolean select);
     SeatHoldResult updateSeat(UUID holdId, int seatId, boolean select, Integer userId, Integer showtimeId);
     ComboHoldResult updateCombo(UUID holdId, int comboId, int change);
@@ -40,7 +39,10 @@ public interface BookingService {
     PaymentCompletionResult completeDevelopmentPayment(int userId, String paymentReference);
     WebhookResult processSePayWebhook(SePayWebhookRequest request, String rawPayload);
     PaymentStatusResult getPaymentStatus(int userId, String paymentReference);
+    /** An order waiting for its payment or, if there is none, the seats this customer is holding. */
     Optional<PendingPaymentResponse> findPendingPayment(int userId);
+    /** Finds held seats again on any device, with their original expiry. */
+    ShowtimeSelectionResult resumeHold(int userId, UUID holdId);
     /** Finds the order again on any device, without renewing or creating anything. No reference: the open order. */
     ResumeResult resumePayment(int userId, String paymentReference);
     CancelResult cancelPayment(int userId, String paymentReference);

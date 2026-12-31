@@ -1,4 +1,5 @@
-// The customer's unpaid order, on the profile page and as a small reminder on the home and movie pages.
+// The customer's unfinished order, on the profile page and as a small reminder on the home and movie pages:
+// waiting for its payment, or only seats that are held so far.
 (() => {
     const root = document.querySelector('[data-pending-payment]');
     if (!root) return;
@@ -27,17 +28,24 @@
 
     function show(order) {
         const [year, month, day] = order.date.split('-');
-        const reviewing = order.underReview;
+        const reviewing = order.underReview, held = !order.paymentReference;
         text('title', order.movieTitle);
         text('when', `${order.time}, ${day}/${month}/${year} · ${order.roomName} · ${order.format}`);
         text('seats', order.seats.join(', '));
         text('combos', order.combos.map(item => `${item.quantity} × ${item.name}`).join(', '));
         all('combo-row').forEach(row => { row.hidden = !order.combos.length; });
         text('total', new Intl.NumberFormat('vi-VN').format(order.totalAmount) + ' ₫');
-        text('status', reviewing ? 'Đã nhận một khoản chuyển, rạp đang kiểm tra. Vui lòng không chuyển thêm.' : 'Chờ thanh toán');
-        all('reference').forEach(input => { input.value = order.paymentReference; });
+        text('status', reviewing ? 'Đã nhận một khoản chuyển, rạp đang kiểm tra. Vui lòng không chuyển thêm.'
+            : held ? 'Đang giữ ghế, chưa thanh toán' : 'Chờ thanh toán');
+        text('continue', held ? 'Tiếp tục đặt vé' : 'Tiếp tục thanh toán');
+        all('reference').forEach(input => {
+            input.name = held ? 'holdId' : 'paymentReference';
+            input.value = held ? order.holdId : order.paymentReference;
+            input.form.action = held ? input.form.dataset.heldAction : input.form.dataset.paymentAction;
+            input.form.hidden = reviewing;
+        });
+        all('paid-warning').forEach(element => { element.hidden = held; });
         all('cancel').forEach(button => { button.hidden = reviewing; });
-        all('reference').forEach(input => { input.form.hidden = reviewing; });
         all('review').forEach(link => { link.hidden = !reviewing; });
         all('poster').forEach(image => {
             image.onerror = () => {
@@ -78,10 +86,11 @@
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const order = await response.json();
             store.set(NOTHING, '0');
-            if (!profile && store.get(CLOSED) === order.paymentReference) return;
+            const id = order.paymentReference || order.holdId;
+            if (!profile && store.get(CLOSED) === id) return;
             show(order);
             root.querySelector('[data-pending-close]')?.addEventListener('click', () => {
-                store.set(CLOSED, order.paymentReference);
+                store.set(CLOSED, id);
                 clearInterval(timer);
                 root.hidden = true;
             });

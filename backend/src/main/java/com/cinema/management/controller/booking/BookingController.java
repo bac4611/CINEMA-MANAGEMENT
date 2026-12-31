@@ -142,16 +142,8 @@ public class BookingController {
     }
 
     @PostMapping({"/booking/select-seats", "/Booking/SelectSeats", "/Booking/select-seats", "/booking/SelectSeats"})
-    public String selectSeatsPost(HttpServletRequest request, RedirectAttributes flash) {
-        var result = bookings.validateSelectedSeats(currentHoldId(request));
-        if (result.status() == BookingService.Status.EXPIRED) {
-            flash.addFlashAttribute("alertError", result.message());
-            return "redirect:/booking";
-        }
-        if (result.status() != BookingService.Status.SUCCESS) {
-            flash.addFlashAttribute("alertError", result.message());
-            return "redirect:/booking/select-seats";
-        }
+    public String selectSeatsPost() {
+        // The next page looks at the hold and its seats anyway, and leads back here if something is missing.
         return "redirect:/booking/select-concessions";
     }
 
@@ -214,14 +206,7 @@ public class BookingController {
     }
 
     @PostMapping({"/booking/select-concessions", "/Booking/SelectConcessions", "/Booking/select-concessions", "/booking/SelectConcessions"})
-    public String selectConcessions(@ModelAttribute SelectConcessionsRequest ignored,
-                                    HttpServletRequest request, RedirectAttributes flash) {
-        var result = bookings.validateSelectedSeats(currentHoldId(request));
-        if (result.status() != BookingService.Status.SUCCESS) {
-            flash.addFlashAttribute("alertError", result.message());
-            return result.status() == BookingService.Status.EXPIRED
-                    ? "redirect:/booking" : "redirect:/booking/select-seats";
-        }
+    public String selectConcessions(@ModelAttribute SelectConcessionsRequest ignored) {
         return "redirect:/booking/checkout";
     }
 
@@ -311,6 +296,36 @@ public class BookingController {
             return "redirect:/account/profile";
         }
         return resumePayment(result.holdId(), result.paymentReference(), null, request, flash);
+    }
+
+    /** Back to seats that are held but not ordered yet, also from a new session or another device. */
+    @PostMapping("/booking/resume-hold")
+    public String resumeHold(@RequestParam UUID holdId, HttpServletRequest request, RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) return "redirect:/account/login";
+        var result = bookings.resumeHold(userId, holdId);
+        if (result.status() == BookingService.Status.SUCCESS || result.status() == BookingService.Status.PAYMENT_PENDING) {
+            String next = afterSelection(result, new SelectShowtimeRequest(), request, flash, null);
+            return result.status() == BookingService.Status.SUCCESS ? "redirect:/booking/checkout" : next;
+        }
+        flash.addFlashAttribute("pendingPaymentError", result.message());
+        return "redirect:/account/profile";
+    }
+
+    @PostMapping("/booking/cancel-hold")
+    public String cancelHold(@RequestParam UUID holdId, HttpServletRequest request, RedirectAttributes flash) {
+        Integer userId = currentUserId(request);
+        if (userId == null) return "redirect:/account/login";
+        var result = bookings.cancelBooking(userId, holdId);
+        if (result.bookingId() != null) return paid(result.bookingId(), request, flash);
+        if (result.status() == BookingService.Status.SUCCESS) {
+            if (holdId.equals(currentHoldId(request))) clearBookingSession(request);
+            flash.addFlashAttribute("successMessage", "Đã hủy đơn, ghế và combo đã được hoàn lại.");
+        } else {
+            flash.addFlashAttribute("pendingPaymentError",
+                    result.message() == null ? "Đơn này đã hết hạn hoặc đã hủy." : result.message());
+        }
+        return "redirect:/account/profile";
     }
 
     @PostMapping("/booking/cancel-payment")

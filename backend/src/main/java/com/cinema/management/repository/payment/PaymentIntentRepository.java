@@ -46,14 +46,6 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, In
     Optional<PaymentState> findPaymentState(@Param("reference") String reference, @Param("userId") Integer userId);
 
     /** The order this customer can still pay, on whatever device it was started. */
-    @EntityGraph(attributePaths = {"bookingHold.movie", "bookingHold.showtime.room"})
-    @Query("""
-            select p from PaymentIntent p where p.user.userId = :userId and p.bookingHold.user.userId = :userId
-              and p.status in ('Pending', 'Processing') and p.bookingHold.status in ('PaymentPending', 'Processing')
-              and p.expiresAtUtc > :now and p.bookingHold.expiresAtUtc > :now
-            order by p.paymentIntentId desc
-            """)
-    List<PaymentIntent> findOpenByUserId(@Param("userId") Integer userId, @Param("now") Instant now, Limit limit);
     @Query("""
             select p.paymentReference from PaymentIntent p where p.user.userId = :userId and p.bookingHold.user.userId = :userId
               and p.status in ('Pending', 'Processing') and p.bookingHold.status in ('PaymentPending', 'Processing')
@@ -71,7 +63,6 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, In
     Optional<PaymentIntent> findByBookingHoldBookingHoldId(UUID bookingHoldId);
     Optional<PaymentIntent> findByBookingHoldBookingHoldIdAndStatus(UUID bookingHoldId, String status);
     boolean existsBySePayTransactionIdAndPaymentIntentIdNot(Long transactionId, Integer paymentIntentId);
-    boolean existsByPaymentReference(String paymentReference);
     List<PaymentIntent> findByStatusAndExpiresAtUtcBefore(String status, Instant expiresAtUtc);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

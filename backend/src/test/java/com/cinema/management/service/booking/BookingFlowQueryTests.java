@@ -166,10 +166,15 @@ class BookingFlowQueryTests {
     void purchaseSellsExactlyWhatWasHeldAndTheSuccessPageNeedsThreeQueries() {
         UUID hold = holdWithSeatsAndCombos(3);
         reset();
-        assertEquals(Status.SUCCESS, service.validateSelectedSeats(hold).status());
-        assertEquals(1, statistics.getPrepareStatementCount());
+        assertEquals(List.of("A1", "A2", "A3"), service.getCheckoutView(hold).orElseThrow().getSelectedSeats());
+        assertEquals(2, statistics.getPrepareStatementCount(), "Hold with its seats, combos");
+        reset();
         var payment = service.startPayment(customer.getUserId(), hold);
         assertEquals(Status.SUCCESS, payment.status());
+        assertTrue(payment.paymentReference().matches("COSMOS\\d{20}"), payment.paymentReference());
+        em.flush();
+        assertEquals(4, statistics.getPrepareStatementCount(), "Hold, its seats and combos, new payment, hold status");
+        assertEquals(payment.paymentReference(), service.startPayment(customer.getUserId(), hold).paymentReference());
         reset();
         assertEquals(Status.NOT_FOUND, service.completeDevelopmentPayment(
                 user("other@example.com").getUserId(), payment.paymentReference()).status());

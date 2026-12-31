@@ -282,7 +282,7 @@ class SeatSelectionQueryIntegrationTests {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 40})
-    void concessionsAndCheckoutUseThreeQueriesWithoutLoadingSeatMap(int extras) {
+    void concessionsAndCheckoutUseTwoQueriesWithoutLoadingSeatMap(int extras) {
         Fixture f = fixture();
         for (int i = 0; i < extras; i++) {
             seat(f.room, "X" + i);
@@ -293,7 +293,7 @@ class SeatSelectionQueryIntegrationTests {
             Statistics stats = reset();
             var model = (checkout ? service.getCheckoutView(f.hold.getBookingHoldId())
                     : service.getBookingView(f.hold.getBookingHoldId(), true)).orElseThrow();
-            assertEquals(3, stats.getPrepareStatementCount());
+            assertEquals(2, stats.getPrepareStatementCount());
             assertEquals(List.of("A1"), model.getSelectedSeats());
             assertEquals(1, model.getSeatChoices().size(), "Only the customer's selected seats are needed");
             assertTrue(model.getOccupiedSeats().isEmpty());
@@ -307,17 +307,19 @@ class SeatSelectionQueryIntegrationTests {
             assertEquals("Seat query movie", model.getMovieTitle());
             assertEquals("18:00", model.getSelectedTime()); assertEquals("2D", model.getCinemaFormat());
             assertNotNull(model.getBookingExpiresAtUtc());
-            for (Class<?> type : List.of(Seat.class, Ticket.class, Combo.class, SeatTypePricing.class,
-                    BookingSeatHold.class, BookingComboHold.class)) {
+            for (Class<?> type : List.of(Ticket.class, Combo.class, SeatTypePricing.class, BookingComboHold.class)) {
                 assertEquals(0, stats.getEntityStatistics(type.getName()).getLoadCount(), type.getSimpleName());
             }
-            assertEquals(3, stats.getPrepareStatementCount(), "Reading totals must not trigger lazy SQL");
+            for (Class<?> type : List.of(Seat.class, BookingSeatHold.class)) {
+                assertEquals(1, stats.getEntityStatistics(type.getName()).getLoadCount(), "Only the selected seat");
+            }
+            assertEquals(2, stats.getPrepareStatementCount(), "Reading totals must not trigger lazy SQL");
         }
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"/booking/select-concessions", "/booking/checkout"})
-    void orderTemplatesRenderCompleteContentWithThreeQueries(String path) throws Exception {
+    void orderTemplatesRenderCompleteContentWithTwoQueries(String path) throws Exception {
         Fixture f = fixture();
         Statistics stats = reset();
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -330,7 +332,7 @@ class SeatSelectionQueryIntegrationTests {
         }
         assertTrue(html.contains(path.endsWith("checkout") ? "/booking/start-payment" : "/booking/update-combo-hold"));
         if (path.endsWith("checkout")) assertTrue(html.contains("src=\"/poster.jpg\""), "Checkout shows the movie poster");
-        assertEquals(3, stats.getPrepareStatementCount());
+        assertEquals(2, stats.getPrepareStatementCount());
     }
 
     @Test
@@ -342,7 +344,7 @@ class SeatSelectionQueryIntegrationTests {
         var checkout = service.getCheckoutView(f.hold.getBookingHoldId()).orElseThrow();
         assertTrue(checkout.getConcessions().isEmpty());
         assertEquals(new BigDecimal("60000.00"), checkout.getGrandTotal());
-        assertEquals(3, stats.getPrepareStatementCount());
+        assertEquals(2, stats.getPrepareStatementCount());
         reset();
         var options = service.getBookingView(f.hold.getBookingHoldId(), true).orElseThrow();
         assertEquals(1, options.getConcessions().size());
@@ -411,10 +413,10 @@ class SeatSelectionQueryIntegrationTests {
         }
         Statistics stats = reset();
         assertTrue(service.getCheckoutView(f.hold.getBookingHoldId()).isEmpty());
-        assertEquals(2, stats.getPrepareStatementCount());
+        assertEquals(1, stats.getPrepareStatementCount());
         stats = reset();
         assertTrue(service.getBookingView(f.hold.getBookingHoldId(), true).isEmpty());
-        assertEquals(2, stats.getPrepareStatementCount());
+        assertEquals(1, stats.getPrepareStatementCount());
     }
 
     @Test

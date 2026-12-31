@@ -1,7 +1,7 @@
 package com.cinema.management.repository.booking;
 
 import com.cinema.management.model.entity.booking.BookingHold;
-import com.cinema.management.repository.booking.projection.HoldSeatCount;
+import com.cinema.management.model.entity.payment.PaymentIntent;
 import com.cinema.management.repository.booking.projection.SeatWatchData;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
@@ -41,12 +41,27 @@ public interface BookingHoldRepository extends JpaRepository<BookingHold, UUID> 
     @Query("select h from BookingHold h where h.bookingHoldId = :holdId")
     Optional<BookingHold> findDetailsById(@Param("holdId") UUID holdId);
 
+    interface OpenOrder {
+        BookingHold getHold();
+        /** Null while the customer has not gone on to the payment. */
+        PaymentIntent getIntent();
+    }
+
+    /**
+     * What a customer can still finish, on whatever device it was started: first an order waiting for its payment,
+     * otherwise seats that are held but not ordered yet.
+     */
     @Query("""
-            select new com.cinema.management.repository.booking.projection.HoldSeatCount(h.status, h.expiresAtUtc,
-                (select count(s) from BookingSeatHold s where s.bookingHoldId = h.bookingHoldId))
-            from BookingHold h where h.bookingHoldId = :holdId
+            select h as hold, p as intent from BookingHold h
+            join fetch h.movie join fetch h.showtime s join fetch s.room
+            left join PaymentIntent p on p.bookingHold = h and p.user = h.user
+                and p.status in ('Pending', 'Processing') and p.expiresAtUtc > :now
+            where h.user.userId = :userId and h.expiresAtUtc > :now
+              and (h.status in ('PaymentPending', 'Processing') and p.paymentIntentId is not null
+                or h.status = 'Pending' and exists (select 1 from BookingSeatHold x where x.bookingHoldId = h.bookingHoldId))
+            order by case when h.status = 'Pending' then 1 else 0 end, h.createdAtUtc desc
             """)
-    Optional<HoldSeatCount> findSeatCount(@Param("holdId") UUID holdId);
+    List<OpenOrder> findOpenOrders(@Param("userId") Integer userId, @Param("now") Instant now, Limit limit);
 
     @Query("""
             select new com.cinema.management.repository.booking.projection.SeatWatchData(
