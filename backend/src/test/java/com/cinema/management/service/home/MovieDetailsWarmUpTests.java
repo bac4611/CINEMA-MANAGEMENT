@@ -1,6 +1,7 @@
 package com.cinema.management.service.home;
 
 import com.cinema.management.model.viewmodel.home.MovieViewModel;
+import com.cinema.management.service.booking.BookingService;
 import com.cinema.management.service.cache.CacheRefresher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -20,8 +21,9 @@ import static org.mockito.Mockito.*;
 
 class MovieDetailsWarmUpTests {
     private final HomeService home = mock(HomeService.class);
+    private final BookingService bookings = mock(BookingService.class);
     private final CacheRefresher refresher = new CacheRefresher(mock(PlatformTransactionManager.class), Duration.ZERO);
-    private final MovieDetailsWarmUp warmUp = new MovieDetailsWarmUp(home, refresher);
+    private final MovieDetailsWarmUp warmUp = new MovieDetailsWarmUp(home, bookings, refresher);
 
     @AfterEach
     void stop() { refresher.destroy(); }
@@ -36,6 +38,15 @@ class MovieDetailsWarmUpTests {
         order.verify(home).getMovieDetails(2);
         order.verify(home).getMovieDetails(1);
         order.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void theScheduleIsOpenedTooAndItsFailureDoesNotKeepTheMovies() {
+        when(home.getHomeMovies()).thenReturn(List.of(movie(1, null)));
+        when(bookings.getSchedule(null, null)).thenThrow(new IllegalStateException("broken"));
+        warmUp.warmUp();
+        verify(bookings).getSchedule(null, null);
+        verify(home).getMovieDetails(1);
     }
 
     @Test
@@ -84,7 +95,8 @@ class MovieDetailsWarmUpTests {
     void itStartsWithTheApplicationAndCanBeSwitchedOff() {
         when(home.getHomeMovies()).thenReturn(List.of(movie(1, null)));
         var context = new ApplicationContextRunner().withUserConfiguration(MovieDetailsWarmUp.class)
-                .withBean(HomeService.class, () -> home).withBean(CacheRefresher.class,
+                .withBean(HomeService.class, () -> home)
+                .withBean(BookingService.class, () -> bookings).withBean(CacheRefresher.class,
                         () -> new CacheRefresher(mock(PlatformTransactionManager.class), Duration.ZERO));
         context.withPropertyValues("cinema.cache.warm-up.enabled=false")
                 .run(off -> assertFalse(off.containsBean("movieDetailsWarmUp")));

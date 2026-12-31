@@ -47,6 +47,13 @@ public class BookingController {
         return "booking/index";
     }
 
+    /** Fetched once the schedule is on screen, so the page does not wait for the seats to be counted. */
+    @GetMapping("/booking/availability")
+    @ResponseBody
+    public List<BookingService.ShowtimeAvailability> availability(@RequestParam(required = false) Integer movieId) {
+        return bookings.getAvailability(movieId);
+    }
+
     @GetMapping("/booking/select-showtime")
     public String selectShowtime(@RequestParam int movieId, HttpServletRequest request,
                                  Model model, RedirectAttributes flash) {

@@ -110,8 +110,10 @@ class TheaterRedisIntegrationTests {
     void realBookingAndDetailPagesReuseScheduleButKeepOtherQueriesFresh() throws Exception {
         Statistics stats = stats();
         assertEquals(1, booking.getSchedule(movieId, date).getMovies().size());
-        assertEquals(4, stats.getPrepareStatementCount());
+        assertEquals(3, stats.getPrepareStatementCount());
         stats.clear(); booking.getSchedule(movieId, date);
+        assertEquals(0, stats.getPrepareStatementCount(), "The page comes from the cache alone");
+        assertEquals(1, booking.getAvailability(movieId).size());
         assertEquals(1, stats.getPrepareStatementCount(), "Only sold and held seats are read again");
         home.getMovieDetails(movieId).orElseThrow();
         stats.clear(); home.getMovieDetails(movieId).orElseThrow();
@@ -119,7 +121,7 @@ class TheaterRedisIntegrationTests {
         var mvc = webAppContextSetup(context).apply(springSecurity()).build();
         stats.clear();
         mvc.perform(get("/booking").param("movieId", "" + movieId)).andExpect(status().isOk());
-        assertEquals(1, stats.getPrepareStatementCount());
+        assertEquals(0, stats.getPrepareStatementCount());
         stats.clear();
         mvc.perform(get("/movies/details/" + movieId)).andExpect(status().isOk());
         assertEquals(1, stats.getPrepareStatementCount());
@@ -138,13 +140,11 @@ class TheaterRedisIntegrationTests {
         booking.getSchedule(movieId, date); // warm schedule before another customer holds the seat
         UUID other = hold(true);
         assertTrue(booking.getSeatSelectionView(own).orElseThrow().getSeatChoices().getFirst().isOccupied());
-        assertEquals(0, booking.getSchedule(movieId, date).getMovies().getFirst().getShowtimes().getFirst()
-                .getRemainingSeats());
+        assertEquals(0, booking.getAvailability(movieId).getFirst().remainingSeats());
         write.executeWithoutResult(status -> em.find(BookingHold.class, other)
                 .setExpiresAtUtc(Instant.now().minusSeconds(10)));
         assertFalse(booking.getSeatSelectionView(own).orElseThrow().getSeatChoices().getFirst().isOccupied());
-        assertEquals(1, booking.getSchedule(movieId, date).getMovies().getFirst().getShowtimes().getFirst()
-                .getRemainingSeats());
+        assertEquals(1, booking.getAvailability(movieId).getFirst().remainingSeats());
         assertTtl("seat-layout::" + roomId, 900);
     }
 

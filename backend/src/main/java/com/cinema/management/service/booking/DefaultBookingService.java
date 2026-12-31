@@ -122,9 +122,7 @@ public class DefaultBookingService implements BookingService {
     public BookingSchedulePageViewModel getSchedule(Integer movieId, LocalDate date) {
         LocalDate today = LocalDate.now();
         LocalDate selectedDate = date == null ? today : date;
-        LocalDate lastDate = today.plusDays(13);
-        LocalDateTime now = LocalDateTime.now();
-        List<BookingScheduleData> rows = scheduleCache.getBookingSchedule(movieId, today, lastDate, now);
+        List<BookingScheduleData> rows = scheduleRows(movieId, today);
         if (movieId != null && rows.isEmpty()) {
             return null;
         }
@@ -148,11 +146,7 @@ public class DefaultBookingService implements BookingService {
         }
         List<Integer> movieIds = available.stream().map(BookingScheduleData::movieId).distinct().toList();
         List<Integer> roomIds = available.stream().map(BookingScheduleData::roomId).distinct().toList();
-        List<Integer> showtimeIds = available.stream().map(BookingScheduleData::showtimeId).toList();
         var details = scheduleCache.getBookingDetails(movieIds, roomIds);
-        // Availability is never cached: customers must see seats taken a moment ago.
-        Map<Integer, Long> taken = new HashMap<>();
-        seatHolds.countTakenSeatsByShowtimeIds(showtimeIds).forEach(row -> taken.merge(row.id(), row.count(), Long::sum));
 
         Map<Integer, List<BookingScheduleData>> byMovie = new LinkedHashMap<>();
         available.forEach(showtime -> byMovie.computeIfAbsent(showtime.movieId(), ignored -> new ArrayList<>())
@@ -160,9 +154,7 @@ public class DefaultBookingService implements BookingService {
         List<BookingScheduleMovieViewModel> movieModels = new ArrayList<>();
         for (List<BookingScheduleData> values : byMovie.values()) {
             BookingScheduleData movie = values.getFirst();
-            var scheduleItems = values.stream().map(value -> buildScheduleShowtime(value,
-                    details.roomSeats().getOrDefault(value.roomId(), 0L),
-                    taken.getOrDefault(value.showtimeId(), 0L))).toList();
+            var scheduleItems = values.stream().map(this::buildScheduleShowtime).toList();
             BookingScheduleMovieViewModel item = new BookingScheduleMovieViewModel();
             item.setMovieId(movie.movieId());
             item.setTitle(movie.title());
@@ -177,6 +169,29 @@ public class DefaultBookingService implements BookingService {
         }
         model.setMovies(movieModels);
         return model;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ShowtimeAvailability> getAvailability(Integer movieId) {
+        List<BookingScheduleData> showing = scheduleRows(movieId, LocalDate.now()).stream()
+                .filter(row -> row.showtimeId() != null).toList();
+        if (showing.isEmpty()) return List.of();
+        // Room sizes come from the cache under the same key as the page; only the seats taken are read each time.
+        var details = scheduleCache.getBookingDetails(
+                showing.stream().map(BookingScheduleData::movieId).distinct().toList(),
+                showing.stream().map(BookingScheduleData::roomId).distinct().toList());
+        // Never cached: customers must see seats taken a moment ago.
+        Map<Integer, Long> taken = new HashMap<>();
+        seatHolds.countTakenSeatsByShowtimeIds(showing.stream().map(BookingScheduleData::showtimeId).toList())
+                .forEach(row -> taken.merge(row.id(), row.count(), Long::sum));
+        return showing.stream().map(row -> availability(row.showtimeId(),
+                details.roomSeats().getOrDefault(row.roomId(), 0L),
+                taken.getOrDefault(row.showtimeId(), 0L))).toList();
+    }
+
+    private List<BookingScheduleData> scheduleRows(Integer movieId, LocalDate today) {
+        return scheduleCache.getBookingSchedule(movieId, today, today.plusDays(13), LocalDateTime.now());
     }
 
     @Override
@@ -876,19 +891,20 @@ public class DefaultBookingService implements BookingService {
 
     private boolean isMutable(BookingHold hold) { return isActive(hold) && "Pending".equals(hold.getStatus()); }
 
-    private BookingScheduleShowtimeViewModel buildScheduleShowtime(BookingScheduleData showtime,
-                                                                  long totalSeats, long taken) {
-        int total = Math.toIntExact(totalSeats);
+    private ShowtimeAvailability availability(int showtimeId, long totalSeats, long taken) {
         int remaining = Math.toIntExact(Math.max(0L, totalSeats - taken));
-        boolean low = remaining > 0 && (remaining <= 20 || remaining <= total * .15);
+        boolean low = remaining > 0 && (remaining <= 20 || remaining <= totalSeats * .15);
+        return new ShowtimeAvailability(showtimeId, remaining,
+                remaining == 0 ? "Hết vé" : low ? "Còn ít ghế" : remaining + " ghế trống", low, remaining == 0);
+    }
+
+    private BookingScheduleShowtimeViewModel buildScheduleShowtime(BookingScheduleData showtime) {
         BookingScheduleShowtimeViewModel item = new BookingScheduleShowtimeViewModel();
         item.setShowtimeId(showtime.showtimeId()); item.setMovieId(showtime.movieId());
         item.setDate(showtime.date().toString()); item.setDateLabel(showtime.date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
         item.setTime(showtime.startTime().format(DateTimeFormatter.ofPattern("HH:mm"))); item.setFormat(resolveFormat(showtime));
-        item.setRoomName(showtime.roomName()); item.setRemainingSeats(remaining); item.setTotalSeats(total);
+        item.setRoomName(showtime.roomName());
         item.setLate(showtime.startTime().toLocalTime().compareTo(LocalTime.of(22, 0)) >= 0);
-        item.setLowAvailability(low); item.setSoldOut(remaining <= 0);
-        item.setAvailabilityLabel(remaining <= 0 ? "Hết vé" : low ? "Còn ít ghế" : remaining + " ghế trống");
         return item;
     }
 

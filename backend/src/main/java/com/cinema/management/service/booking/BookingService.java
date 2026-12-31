@@ -9,11 +9,14 @@ import com.cinema.management.model.viewmodel.booking.PaymentPageViewModel;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface BookingService {
+    /** Without seat availability, which the page asks for separately so that it can be shown at once. */
     BookingSchedulePageViewModel getSchedule(Integer movieId, LocalDate date);
+    List<ShowtimeAvailability> getAvailability(Integer movieId);
     ShowtimePageResult prepareShowtime(int userId, int movieId, UUID currentHoldId);
     ShowtimeSelectionResult selectShowtime(int userId, UUID currentHoldId,
                                            SelectShowtimeRequest request, boolean requireFutureShowtime);
@@ -36,6 +39,7 @@ public interface BookingService {
     Optional<String> findPendingPaymentReference(UUID holdId, Integer userId);
 
     enum Status { SUCCESS, INVALID, NOT_FOUND, EXPIRED, CONFLICT, UNAUTHORIZED, PAYMENT_PENDING }
+    record ShowtimeAvailability(int showtimeId, int remainingSeats, String label, boolean low, boolean soldOut) { }
     record ValidationResult(Status status, String message) { }
     record ShowtimePageResult(Status status, BookingViewModel model, UUID holdId,
                               String paymentReference, String message) { }

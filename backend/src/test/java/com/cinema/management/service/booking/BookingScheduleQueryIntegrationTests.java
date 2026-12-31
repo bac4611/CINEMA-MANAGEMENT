@@ -47,7 +47,7 @@ class BookingScheduleQueryIntegrationTests {
 
     @ParameterizedTest
     @ValueSource(ints = {0, 25})
-    void fourQueriesRegardlessOfMoviesRoomsAndShowtimes(int extras) {
+    void sameQueriesRegardlessOfMoviesRoomsAndShowtimes(int extras) {
         fixture();
         for (int i = 0; i < extras; i++) {
             Movie movie = movie("Extra " + i);
@@ -58,6 +58,9 @@ class BookingScheduleQueryIntegrationTests {
         Statistics stats = reset();
         var schedule = service.getSchedule(null, null);
         assertEquals(2 + extras, schedule.getMovies().size());
+        assertEquals(3, stats.getPrepareStatementCount(), "The page itself never waits for seats to be counted");
+        stats.clear();
+        assertEquals(4 + 2 * extras, service.getAvailability(null).size());
         assertEquals(4, stats.getPrepareStatementCount());
         for (Class<?> entity : List.of(Seat.class, Ticket.class, BookingHold.class, Movie.class, Showtime.class)) {
             assertEquals(0, stats.getEntityStatistics(entity.getName()).getLoadCount(),
@@ -84,29 +87,35 @@ class BookingScheduleQueryIntegrationTests {
         assertEquals(List.of("2D LỒNG TIẾNG", "IMAX 2D LỒNG TIẾNG"), alpha.getFormats());
         assertEquals(3, alpha.getShowtimes().size(), "Exclude past and outside the fourteen-day window");
         var first = alpha.getShowtimes().getFirst();
-        assertEquals(30, first.getTotalSeats());
-        assertEquals(26, first.getRemainingSeats(), "One sold plus three active hold statuses; expired/cancelled excluded");
-        assertEquals("26 ghế trống", first.getAvailabilityLabel());
-        assertFalse(first.isLowAvailability()); assertFalse(first.isLate()); assertFalse(first.isSoldOut());
+        assertFalse(first.isLate());
         var second = alpha.getShowtimes().get(1);
-        assertEquals(30, second.getRemainingSeats(), "Counts must not leak between showtimes sharing a room");
         assertTrue(second.isLate());
         var emptyRoom = alpha.getShowtimes().getLast();
-        assertEquals(0, emptyRoom.getTotalSeats()); assertTrue(emptyRoom.isSoldOut());
-        assertEquals("Hết vé", emptyRoom.getAvailabilityLabel());
         var zulu = schedule.getMovies().getLast().getShowtimes().getFirst();
-        assertTrue(zulu.isLowAvailability()); assertEquals("Còn ít ghế", zulu.getAvailabilityLabel());
         assertEquals("2D PHỤ ĐỀ", zulu.getFormat());
-        assertEquals(4, stats.getPrepareStatementCount());
+        assertEquals(3, stats.getPrepareStatementCount());
+
+        Map<Integer, BookingService.ShowtimeAvailability> seats = new HashMap<>();
+        service.getAvailability(null).forEach(item -> seats.put(item.showtimeId(), item));
+        assertEquals(new BookingService.ShowtimeAvailability(first.getShowtimeId(), 26, "26 ghế trống", false, false),
+                seats.get(first.getShowtimeId()), "One sold plus three active hold statuses; expired/cancelled excluded");
+        assertEquals(30, seats.get(second.getShowtimeId()).remainingSeats(),
+                "Counts must not leak between showtimes sharing a room");
+        assertEquals(new BookingService.ShowtimeAvailability(emptyRoom.getShowtimeId(), 0, "Hết vé", false, true),
+                seats.get(emptyRoom.getShowtimeId()));
+        assertEquals(new BookingService.ShowtimeAvailability(zulu.getShowtimeId(), 2, "Còn ít ghế", true, false),
+                seats.get(zulu.getShowtimeId()));
+        assertEquals(4, seats.size(), "The same showtimes as on the page");
     }
 
     @Test
-    void filteredMovieUsesFourQueriesAndKeepsItsTitleWithoutShowtimes() {
+    void filteredMovieUsesSameQueriesAndKeepsItsTitleWithoutShowtimes() {
         Fixture f = fixture();
         Statistics stats = reset();
         var schedule = service.getSchedule(f.movie.getMovieId(), null);
         assertEquals("Alpha", schedule.getMovieFilterTitle()); assertEquals(1, schedule.getMovies().size());
-        assertEquals(4, stats.getPrepareStatementCount());
+        assertEquals(3, stats.getPrepareStatementCount());
+        assertEquals(3, service.getAvailability(f.movie.getMovieId()).size());
         Movie noSchedule = movie("No schedule");
         stats = reset();
         var empty = service.getSchedule(noSchedule.getMovieId(), null);
@@ -115,6 +124,8 @@ class BookingScheduleQueryIntegrationTests {
         stats = reset();
         assertNull(service.getSchedule(Integer.MAX_VALUE, null));
         assertEquals(1, stats.getPrepareStatementCount());
+        assertTrue(service.getAvailability(Integer.MAX_VALUE).isEmpty());
+        assertTrue(service.getAvailability(noSchedule.getMovieId()).isEmpty());
     }
 
     @Test
@@ -134,8 +145,13 @@ class BookingScheduleQueryIntegrationTests {
                 .andExpect(view().name("booking/index")).andReturn().getResponse()
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         for (String value : List.of("Alpha", "Zulu", "Action, Drama", "bookingScheduleForm", "name=\"_csrf\"",
-                "cosmos-site-footer", "data-showtime-button", "26 ghế trống", "</html>")) assertTrue(html.contains(value), value);
-        assertEquals(4, stats.getPrepareStatementCount());
+                "cosmos-site-footer", "data-showtime-button", "data-availability-url=\"/booking/availability", "</html>")) assertTrue(html.contains(value), value);
+        assertEquals(3, stats.getPrepareStatementCount());
+        // Open to everybody, like the page, and never kept by a browser or proxy.
+        mvc.perform(get("/booking/availability?movieId")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[?(@.label == '26 ghế trống')].remainingSeats").value(26));
     }
 
     private Fixture fixture() {

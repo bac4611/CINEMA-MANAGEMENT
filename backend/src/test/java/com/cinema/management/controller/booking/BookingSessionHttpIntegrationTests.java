@@ -36,7 +36,7 @@ class BookingSessionHttpIntegrationTests {
             movie.setGenres("Action"); movie.setFormats(List.of("2D PHỤ ĐỀ"));
             var show = new BookingScheduleShowtimeViewModel();
             show.setShowtimeId(i); show.setMovieId(i); show.setDate(LocalDate.now().toString());
-            show.setTime("22:00"); show.setFormat("2D PHỤ ĐỀ"); show.setAvailabilityLabel("100 ghế trống");
+            show.setTime("22:00"); show.setFormat("2D PHỤ ĐỀ");
             movie.setShowtimes(List.of(show)); movies.add(movie);
         }
         page.setMovies(movies);

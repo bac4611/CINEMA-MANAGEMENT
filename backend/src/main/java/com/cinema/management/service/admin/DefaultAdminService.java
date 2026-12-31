@@ -4,13 +4,12 @@ import com.cinema.management.model.dto.request.AdminSettingsRequest;
 import com.cinema.management.model.dto.request.CreateStaffRequest;
 import com.cinema.management.model.dto.request.UpdateStaffRequest;
 import com.cinema.management.model.entity.account.User;
-import com.cinema.management.model.entity.booking.Ticket;
-import com.cinema.management.model.entity.payment.Payment;
 import com.cinema.management.model.viewmodel.admin.*;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.booking.TicketRepository;
-import com.cinema.management.repository.movie.MovieRepository;
 import com.cinema.management.repository.payment.PaymentRepository;
+import com.cinema.management.repository.payment.projection.HourlyRevenue;
+import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -30,52 +29,33 @@ import java.util.stream.Collectors;
 public class DefaultAdminService implements AdminService {
     private static final int PAGE_SIZE = 5;
     private static final LocalDate EARLIEST_DATE_OF_BIRTH = LocalDate.of(1930, 1, 1);
+    // Wide enough for every payment.
+    private static final LocalDateTime EARLIEST_PAYMENT = LocalDate.of(1900, 1, 1).atStartOfDay();
+    private static final LocalDateTime LATEST_PAYMENT = LocalDate.of(9000, 1, 1).atStartOfDay();
     private final UserRepository users;
     private final PaymentRepository payments;
     private final TicketRepository tickets;
-    private final MovieRepository movies;
+    private final MovieCatalogCache movieCatalog;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
 
     public DefaultAdminService(UserRepository users, PaymentRepository payments,
-                               TicketRepository tickets, MovieRepository movies) {
+                               TicketRepository tickets, MovieCatalogCache movieCatalog) {
         this.users = users;
         this.payments = payments;
         this.tickets = tickets;
-        this.movies = movies;
+        this.movieCatalog = movieCatalog;
     }
 
     @Override
     @Transactional(readOnly = true)
     public AdminAnalyticsViewModel getAnalytics(String month, Integer movieId) {
         YearMonth selectedMonth = parseMonth(month);
-        LocalDateTime from = selectedMonth == null ? null : selectedMonth.atDay(1).atStartOfDay();
-        LocalDateTime to = selectedMonth == null ? null : selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
+        LocalDateTime from = selectedMonth == null ? EARLIEST_PAYMENT : selectedMonth.atDay(1).atStartOfDay();
+        LocalDateTime until = selectedMonth == null ? LATEST_PAYMENT : selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
 
-        List<Payment> successfulPayments = payments.findAll().stream()
-                .filter(payment -> "Success".equals(payment.getStatus()))
-                .filter(payment -> payment.getBooking() != null
-                        && "Confirmed".equals(payment.getBooking().getStatus()))
-                .toList();
-
-        List<Payment> filteredPayments = successfulPayments.stream()
-                .filter(payment -> isWithin(payment.getPaymentDate(), from, to))
-                .filter(payment -> movieId == null || bookingContainsMovie(payment, movieId))
-                .toList();
-
-        List<Ticket> paidTickets = tickets.findAll().stream()
-                .filter(ticket -> ticket.getBooking() != null
-                        && "Confirmed".equals(ticket.getBooking().getStatus()))
-                .filter(ticket -> firstSuccessfulPaymentDate(ticket) != null)
-                .filter(ticket -> isWithin(firstSuccessfulPaymentDate(ticket), from, to))
-                .filter(ticket -> movieId == null || ticketMovieId(ticket) == movieId)
-                .toList();
-
-        Map<YearMonth, BigDecimal> timeline = successfulPayments.stream()
-                .filter(payment -> movieId == null || bookingContainsMovie(payment, movieId))
-                .collect(Collectors.groupingBy(
-                        payment -> YearMonth.from(payment.getPaymentDate()),
-                        TreeMap::new,
-                        Collectors.reducing(BigDecimal.ZERO, Payment::getAmount, BigDecimal::add)));
+        Map<YearMonth, BigDecimal> timeline = revenueByMonth(movieId);
+        // Every month with sales can be chosen, also those in which the chosen movie sold nothing.
+        Collection<YearMonth> months = movieId == null ? timeline.keySet() : revenueByMonth(null).keySet();
 
         List<MonthlyRevenueItem> revenueByMonth = timeline.entrySet().stream().map(entry -> {
             MonthlyRevenueItem item = new MonthlyRevenueItem();
@@ -86,32 +66,31 @@ public class DefaultAdminService implements AdminService {
             return item;
         }).toList();
 
-        List<AnalyticsMonthOption> monthOptions = successfulPayments.stream()
-                .map(payment -> YearMonth.from(payment.getPaymentDate()))
-                .distinct().sorted(Comparator.reverseOrder()).map(value -> {
+        List<AnalyticsMonthOption> monthOptions = months.stream()
+                .sorted(Comparator.reverseOrder()).map(value -> {
                     AnalyticsMonthOption option = new AnalyticsMonthOption();
                     option.setValue(value.format(DateTimeFormatter.ofPattern("yyyy-MM")));
                     option.setText("Tháng %02d/%d".formatted(value.getMonthValue(), value.getYear()));
                     return option;
                 }).toList();
 
-        List<AnalyticsMovieOption> movieOptions = movies.findAll().stream()
-                .sorted(Comparator.comparing(movie -> movie.getTitle().toLowerCase(Locale.ROOT)))
+        List<AnalyticsMovieOption> movieOptions = movieCatalog.getCards().stream()
+                .sorted(Comparator.comparing(movie -> movie.title().toLowerCase(Locale.ROOT)))
                 .map(movie -> {
                     AnalyticsMovieOption option = new AnalyticsMovieOption();
-                    option.setMovieId(movie.getMovieId());
-                    option.setTitle(movie.getTitle());
+                    option.setMovieId(movie.movieId());
+                    option.setTitle(movie.title());
                     return option;
                 }).toList();
 
         AdminAnalyticsViewModel result = new AdminAnalyticsViewModel();
         result.setSelectedMonth(selectedMonth == null ? null : selectedMonth.toString());
         result.setSelectedMovieId(movieId);
-        result.setTotalRevenue(filteredPayments.stream()
-                .map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
-        result.setTotalTicketsSold(paidTickets.size());
-        result.setConfirmedBookings((int) filteredPayments.stream()
-                .map(payment -> payment.getBooking().getBookingId()).distinct().count());
+        result.setTotalRevenue(selectedMonth == null
+                ? timeline.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                : timeline.getOrDefault(selectedMonth, BigDecimal.ZERO));
+        result.setTotalTicketsSold(Math.toIntExact(tickets.countPaidTickets(from, until, movieId)));
+        result.setConfirmedBookings(Math.toIntExact(payments.countPaidBookings(from, until, movieId)));
         result.setMonths(monthOptions);
         result.setMovies(movieOptions);
         result.setRevenueByMonth(revenueByMonth);
@@ -215,24 +194,10 @@ public class DefaultAdminService implements AdminService {
         }
     }
 
-    private boolean bookingContainsMovie(Payment payment, int movieId) {
-        return payment.getBooking().getTickets().stream()
-                .anyMatch(ticket -> ticketMovieId(ticket) == movieId);
-    }
-
-    private int ticketMovieId(Ticket ticket) {
-        return ticket.getShowtime() == null || ticket.getShowtime().getMovie() == null
-                ? Integer.MIN_VALUE : ticket.getShowtime().getMovie().getMovieId();
-    }
-
-    private LocalDateTime firstSuccessfulPaymentDate(Ticket ticket) {
-        return ticket.getBooking().getPayments().stream()
-                .filter(payment -> "Success".equals(payment.getStatus()))
-                .map(Payment::getPaymentDate).min(LocalDateTime::compareTo).orElse(null);
-    }
-
-    private static boolean isWithin(LocalDateTime value, LocalDateTime from, LocalDateTime to) {
-        return from == null || (!value.isBefore(from) && value.isBefore(to));
+    private Map<YearMonth, BigDecimal> revenueByMonth(Integer movieId) {
+        return payments.findHourlyRevenue(movieId).stream().collect(Collectors.groupingBy(
+                hour -> YearMonth.from(hour.firstPayment()), TreeMap::new,
+                Collectors.reducing(BigDecimal.ZERO, HourlyRevenue::revenue, BigDecimal::add)));
     }
 
     private static YearMonth parseMonth(String month) {

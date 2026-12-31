@@ -182,6 +182,24 @@ document.addEventListener('DOMContentLoaded', () => {
         continueButton.disabled = true;
     }
 
+    // The schedule is shown at once; the seats left follow a moment later. The seat map always has the last word.
+    async function loadAvailability() {
+        let showtimes = new Map();
+        try {
+            const response = await fetch(page.dataset.availabilityUrl, { headers: { Accept: 'application/json' } });
+            if (response.ok) showtimes = new Map((await response.json()).map(item => [String(item.showtimeId), item]));
+        } catch (error) {
+            // Showtimes can still be chosen without the numbers.
+        }
+        showtimeButtons.forEach(button => {
+            const seats = showtimes.get(button.dataset.showtimeId);
+            button.querySelector('[data-availability]').textContent = seats ? seats.label : 'Chọn để xem ghế';
+            button.classList.toggle('is-low', Boolean(seats?.low));
+            button.disabled = Boolean(seats?.soldOut);
+            if (button.disabled && button.dataset.showtimeId === selectedShowtimeId) clearSelectionState();
+        });
+    }
+
     dateButtons.forEach(button => {
         button.addEventListener('click', () => setDate(button.dataset.date));
     });
@@ -225,5 +243,11 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
         clearSelectionState();
         applyFilters();
+    }
+
+    if (showtimeButtons.length) {
+        loadAvailability();
+        // Coming back with the browser's Back button may show the page as it was minutes ago.
+        window.addEventListener('pageshow', event => { if (event.persisted) loadAvailability(); });
     }
 });

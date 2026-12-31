@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import com.cinema.management.repository.theater.projection.IdCount;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 public interface TicketRepository extends JpaRepository<Ticket, Integer> {
@@ -27,5 +28,19 @@ public interface TicketRepository extends JpaRepository<Ticket, Integer> {
             from Ticket t group by t.showtime.room.roomId
             """)
     List<IdCount> countBookingsByRoom();
+
+    /** A ticket counts in the period in which its booking was first paid. */
+    @Query("""
+            select count(t)
+            from Ticket t
+            where t.booking.status = 'Confirmed'
+              and (:movieId is null or t.showtime.movie.movieId = :movieId)
+              and exists (select 1 from Payment p where p.booking = t.booking and p.status = 'Success'
+                   and p.paymentDate >= :from and p.paymentDate < :until)
+              and not exists (select 1 from Payment p where p.booking = t.booking and p.status = 'Success'
+                   and p.paymentDate < :from)
+            """)
+    long countPaidTickets(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until,
+                          @Param("movieId") Integer movieId);
 }
 

@@ -1,6 +1,7 @@
 package com.cinema.management.service.home;
 
 import com.cinema.management.model.viewmodel.home.MovieViewModel;
+import com.cinema.management.service.booking.BookingService;
 import com.cinema.management.service.cache.CacheRefresher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +15,10 @@ import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Opens every movie page once after a start and again every few minutes, so that no visitor is the first one. */
+/**
+ * Opens the schedule and every movie page once after a start and again every few minutes, so that no visitor is the
+ * first one.
+ */
 @Configuration
 @EnableScheduling
 @ConditionalOnProperty(name = "cinema.cache.warm-up.enabled", havingValue = "true", matchIfMissing = true)
@@ -25,11 +29,13 @@ public class MovieDetailsWarmUp {
     private static final int MAXIMUM_FAILURES = 3;
 
     private final HomeService home;
+    private final BookingService bookings;
     private final CacheRefresher refresher;
     private final AtomicBoolean running = new AtomicBoolean();
 
-    public MovieDetailsWarmUp(HomeService home, CacheRefresher refresher) {
+    public MovieDetailsWarmUp(HomeService home, BookingService bookings, CacheRefresher refresher) {
         this.home = home;
+        this.bookings = bookings;
         this.refresher = refresher;
     }
 
@@ -52,6 +58,11 @@ public class MovieDetailsWarmUp {
 
     /** One movie after the other, using a single database connection. */
     void warmUp() {
+        try {
+            bookings.getSchedule(null, null);
+        } catch (RuntimeException exception) {
+            log.warn("Could not prepare the schedule ({})", exception.getClass().getSimpleName());
+        }
         int failures = 0;
         for (int movieId : movieIds()) {
             if (Thread.currentThread().isInterrupted()) return;
