@@ -25,7 +25,7 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, In
     String OWN_REFERENCE = " where p.paymentReference = :reference and p.user.userId = :userId";
 
     @Query(SELECT_STATE + """
-            left join fetch p.bookingHold h left join fetch h.movie
+            join fetch p.user left join fetch p.bookingHold h left join fetch h.movie
             left join fetch h.showtime s left join fetch s.room
             """ + OWN_REFERENCE)
     Optional<PaymentState> findPaymentPageByReferenceAndUserId(@Param("reference") String reference,

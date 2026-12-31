@@ -2259,10 +2259,10 @@ h3 {
 .success-receipt__grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);gap:32px;align-items:start;padding-top:32px;}
 .success-movie {min-width:0;}
 .success-movie h2 {font-size:clamp(25px,3vw,34px);line-height:1.3;margin:0 0 24px;overflow-wrap:anywhere;}
-.success-details {margin:0;display:grid;gap:16px;padding-bottom:24px;border-bottom:1px dashed var(--line);}
-.success-details > div {display:grid;grid-template-columns:100px minmax(0,1fr);gap:16px;align-items:baseline;line-height:1.6;}
-.success-details dt {font-size:14px;font-weight:500;color:var(--muted);}
-.success-details dd {margin:0;font-size:14px;overflow-wrap:anywhere;text-align:right;}
+.success-film {display:grid;grid-template-columns:120px minmax(0,1fr);gap:24px;align-items:start;padding-bottom:26px;border-bottom:1px dashed var(--line);}
+.success-film img {width:120px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;}
+.success-film h2 {margin-bottom:18px;}
+@media(max-width:560px){.success-film{grid-template-columns:88px minmax(0,1fr);gap:16px;}.success-film img{width:88px;}.success-film h2{font-size:21px;}}
 .success-tickets,.success-combos {margin-top:24px;}
 .success-tickets h3,.success-combos h3 {font-size:16px;line-height:1.5;margin:0 0 12px;}
 .success-ticket-list {list-style:none;margin:0;padding:0;display:grid;gap:10px;}
@@ -2280,7 +2280,7 @@ h3 {
 .success-actions {display:grid;gap:12px;}
 .success-actions .primary-button,.success-actions .secondary-button {box-sizing:border-box;height:auto;min-height:48px;margin:0;padding:14px 12px;font-size:14px;line-height:1.5;text-align:center;text-decoration:none;}
 @media(max-width:800px){.success-receipt__grid{grid-template-columns:1fr;gap:28px;}.success-summary{padding:22px;}.payment-success-page{padding:24px 0 40px;}}
-@media(max-width:420px){.success-details > div{grid-template-columns:82px minmax(0,1fr);gap:12px;}.success-receipt{padding:20px 16px;}.success-ticket-list li{padding:12px;}}
+@media(max-width:420px){.success-receipt{padding:20px 16px;}.success-ticket-list li{padding:12px;}}
 
 /* Checkout and QR payment pages. */
 .pay-page{padding:0 0 72px}
@@ -2334,8 +2334,13 @@ h3 {
 @media(prefers-reduced-motion:reduce){.pay-state::before{animation:none}}
 .pay-summary .pay-movie{grid-template-columns:76px minmax(0,1fr);gap:16px;align-items:center}
 .pay-summary .pay-movie img{width:76px}
-.pay-summary .pay-movie h2{font-size:18px;margin-bottom:6px}
-.pay-summary .pay-movie p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.pay-summary .pay-movie h2{font-size:20px;margin:0}
+.pay-summary .pay-facts{margin-top:22px;padding-top:20px;border-top:1px dashed var(--line);gap:16px}
+.pay-summary .pay-facts dd{font-size:15px;overflow-wrap:anywhere}
+.pay-facts__wide{grid-column:1/-1}
+.pay-note a{color:var(--peach)}
+.pay-mail{margin:18px 0 0;padding:13px 15px;border-radius:8px;background:rgba(244,187,146,.08);color:#d4c8c0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.pay-mail strong{color:var(--cream)}
 .pay-summary .pay-lines{margin-top:20px;padding-top:18px}
 .pay-summary .pay-total{margin-bottom:0}
 .pay-summary .pay-total strong{font-size:20px}

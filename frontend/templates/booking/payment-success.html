@@ -10,15 +10,24 @@
         <p class="eyebrow">Thanh toán thành công</p>
         <h1>Cảm ơn bạn đã đặt vé!</h1>
         <p class="success-order-number">Mã đơn: <strong th:text="|#${#numbers.formatInteger(b.bookingId,6)}|"></strong></p>
+        <p class="success-order-number" th:if="${ticket != null and !#strings.isEmpty(b.user.email)}">Vé cũng được gửi tới <strong th:text="${b.user.email}"></strong></p>
       </header>
       <div class="success-receipt__grid">
         <section class="success-movie" aria-label="Thông tin vé">
-          <h2 th:text="${ticket == null ? 'COSMOS Cinema' : ticket.showtime.movie.title}"></h2>
-          <dl class="success-details" th:if="${ticket != null}">
-            <div><dt>Ngày chiếu</dt><dd th:text="${#temporals.format(ticket.showtime.date,'dd/MM/yyyy')}"></dd></div>
-            <div><dt>Giờ chiếu</dt><dd th:text="${#temporals.format(ticket.showtime.startTime,'HH:mm')}"></dd></div>
-            <div><dt>Ghế</dt><dd th:text="${#strings.listJoin(b.tickets.![seat.seatCode], ', ')}"></dd></div>
-          </dl>
+          <h2 th:if="${ticket == null}">COSMOS Cinema</h2>
+          <div class="success-film" th:if="${ticket != null}">
+            <img th:src="${#strings.isEmpty(ticket.showtime.movie.posterUrl) ? '/images/common/cosmos.png' : ticket.showtime.movie.posterUrl}" th:alt="|Poster ${ticket.showtime.movie.title}|">
+            <div>
+              <h2 th:text="${ticket.showtime.movie.title}"></h2>
+              <dl class="pay-facts">
+                <div><dt>Ngày chiếu</dt><dd th:text="${showDate}"></dd></div>
+                <div><dt>Giờ chiếu</dt><dd th:text="${#temporals.format(ticket.showtime.startTime,'HH:mm')}"></dd></div>
+                <div><dt>Phòng</dt><dd th:text="${ticket.showtime.room.roomName}"></dd></div>
+                <div><dt>Định dạng</dt><dd th:text="${format}"></dd></div>
+                <div class="pay-facts__wide"><dt>Ghế</dt><dd class="pay-seats"><span th:each="item : ${b.tickets}" th:text="${item.seat.seatCode}"></span></dd></div>
+              </dl>
+            </div>
+          </div>
           <section class="success-tickets" th:if="${!#lists.isEmpty(b.tickets)}" aria-labelledby="ticket-codes-title">
             <h3 id="ticket-codes-title">Mã vé</h3>
             <ul class="success-ticket-list">
@@ -34,9 +43,9 @@
           </section>
         </section>
         <aside class="success-summary" aria-label="Tổng quan thanh toán">
-          <div class="success-booked-at"><span>Thời gian đặt</span><strong th:text="${#temporals.format(b.bookingDate,'dd/MM/yyyy HH:mm')}"></strong></div>
+          <div class="success-booked-at"><span>Thời gian đặt</span><strong th:text="${bookedAt}"></strong></div>
           <div class="success-amount"><span>Tổng thanh toán</span><strong th:text="${#numbers.formatDecimal(b.totalAmount,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
-          <span class="success-status" th:text="${b.status}"></span>
+          <span class="success-status" th:text="${b.status == 'Confirmed' ? 'Đã thanh toán' : b.status}"></span>
           <div class="success-actions">
             <a th:href="@{/home}" class="primary-button full">Về trang chủ</a>
             <a th:href="@{/account/profile}" class="secondary-button full">Xem vé của tôi</a>

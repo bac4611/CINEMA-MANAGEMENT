@@ -13,6 +13,8 @@ public class PaymentPageViewModel {
     private String posterUrl = "";
     private String cinemaFormat = "";
     private String roomName = "";
+    private String showDate = "";
+    private String customerEmail = "";
     private String selectedDate = "";
     private String selectedTime = "";
     private List<String> selectedSeats = new ArrayList<>();

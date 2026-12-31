@@ -4,9 +4,11 @@ import com.cinema.management.model.dto.request.SePayWebhookRequest;
 import com.cinema.management.model.dto.request.SelectConcessionsRequest;
 import com.cinema.management.model.dto.request.SelectShowtimeRequest;
 import com.cinema.management.model.dto.response.PendingPaymentResponse;
+import com.cinema.management.model.entity.theater.Room;
 import com.cinema.management.model.viewmodel.booking.SeatChoiceViewModel;
 import com.cinema.management.service.booking.BookingService;
 import com.cinema.management.service.booking.BookingSession;
+import com.cinema.management.util.Vietnam;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
@@ -411,6 +413,12 @@ public class BookingController {
         if (userId == null) return "redirect:/account/login";
         var booking = bookings.getCompletedBooking(userId, bookingId).orElseThrow(this::notFound);
         model.addAttribute("booking", booking);
+        model.addAttribute("bookedAt", Vietnam.moment(booking.getBookingDate()));
+        if (!booking.getTickets().isEmpty()) {
+            var showtime = booking.getTickets().getFirst().getShowtime();
+            model.addAttribute("showDate", Vietnam.date(showtime.getDate()));
+            model.addAttribute("format", Room.formatOf(showtime.getRoom().getRoomName()));
+        }
         return "booking/payment-success";
     }
 

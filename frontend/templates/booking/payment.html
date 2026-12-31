@@ -40,16 +40,21 @@
             <aside class="card pay-card pay-summary">
                 <div class="pay-movie">
                     <img th:src="${#strings.isEmpty(p.posterUrl) ? '/images/common/cosmos.png' : p.posterUrl}" th:alt="|Poster ${p.movieTitle}|">
-                    <div>
-                        <h2 th:text="${p.movieTitle}"></h2>
-                        <p><span th:text="|${#strings.substring(p.selectedDate,8,10)}/${#strings.substring(p.selectedDate,5,7)}/${#strings.substring(p.selectedDate,0,4)}, ${p.selectedTime}, ${p.cinemaFormat}|"></span><br><span th:text="|Ghế ${#strings.listJoin(p.selectedSeats, ', ')}|"></span></p>
-                    </div>
+                    <h2 th:text="${p.movieTitle}"></h2>
                 </div>
+                <dl class="pay-facts">
+                    <div><dt>Ngày chiếu</dt><dd th:text="${p.showDate}"></dd></div>
+                    <div><dt>Giờ chiếu</dt><dd th:text="${p.selectedTime}"></dd></div>
+                    <div><dt>Phòng</dt><dd th:text="${p.roomName}"></dd></div>
+                    <div><dt>Định dạng</dt><dd th:text="${p.cinemaFormat}"></dd></div>
+                    <div class="pay-facts__wide"><dt th:text="|Ghế (${p.selectedSeats.size()} vé)|"></dt><dd class="pay-seats"><span th:each="seat : ${p.selectedSeats}" th:text="${seat}"></span></dd></div>
+                </dl>
                 <div class="pay-lines">
-                    <div class="pay-line"><span>Tiền vé</span><strong th:text="${#numbers.formatDecimal(p.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
-                    <div class="pay-line" th:if="${p.concessionSubtotal.signum() > 0}"><span>Bắp nước</span><strong th:text="${#numbers.formatDecimal(p.concessionSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                    <div class="pay-line"><span th:text="|${p.selectedSeats.size()} vé xem phim|"></span><strong th:text="${#numbers.formatDecimal(p.ticketSubtotal,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                    <div class="pay-line" th:each="item : ${p.concessions}"><span th:text="|${item.selectedQuantity} × ${item.name}|"></span><strong th:text="${#numbers.formatDecimal(item.price.doubleValue() * item.selectedQuantity,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
                 </div>
                 <div class="pay-total"><span>Tổng tiền</span><strong th:text="${#numbers.formatDecimal(p.totalAmount,0,'POINT',0,'COMMA')} + ' ₫'"></strong></div>
+                <p class="pay-mail" th:unless="${#strings.isEmpty(p.customerEmail)}">Thanh toán xong, vé sẽ được gửi tới <strong th:text="${p.customerEmail}"></strong></p>
             </aside>
         </div>
     </div>

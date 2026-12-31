@@ -27,6 +27,8 @@ public class BookingViewModel {
     private String selectedDate = LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_DATE);
     private String selectedTime = "";
     private String cinemaFormat = "";
+    private String roomName = "";
+    private String showDate = "";
     private String offerCode;
     private List<String> availableDates = new ArrayList<>();
     private List<String> availableTimes = new ArrayList<>();

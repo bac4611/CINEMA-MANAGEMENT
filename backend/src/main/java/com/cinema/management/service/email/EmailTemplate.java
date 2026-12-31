@@ -3,7 +3,7 @@ package com.cinema.management.service.email;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * Shared COSMOS layout for account emails, using the colors of auth.css and footer.css.
+ * Shared COSMOS layout for all emails, using the colors of auth.css and footer.css.
  * Email clients ignore stylesheets and web fonts, hence the tables and inline styles.
  */
 public final class EmailTemplate {
@@ -31,6 +31,26 @@ public final class EmailTemplate {
 
     private static String render(String title, String fullName, String message, String buttonLabel,
                                  String link, String note, String fallbackHtml, String disclaimer) {
+        String content = """
+                <p style="margin:0 0 12px;font-size:16px;line-height:1.6;">Xin chào %s,</p>
+                <p style="margin:0 0 26px;font-size:16px;line-height:1.6;">%s</p>
+                %s
+                <p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#d6a079;">%s</p>
+                %s""".formatted(escape(fullName), escape(message), button(buttonLabel, link), escape(note), fallbackHtml);
+        return layout(title, content, disclaimer);
+    }
+
+    static String button(String label, String link) {
+        return """
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0">
+                <tr><td align="center" bgcolor="#d6a079" style="background-color:#d6a079;border-radius:6px;">
+                <a href="%s" style="display:block;padding:15px;font-size:16px;line-height:1.25;font-weight:700;color:#301400;text-decoration:none;">%s</a>
+                </td></tr>
+                </table>""".formatted(escape(link), escape(label));
+    }
+
+    /** The content is HTML: everything in it that comes from users or the database must already be escaped. */
+    static String layout(String title, String contentHtml, String disclaimer) {
         return """
                 <!DOCTYPE html>
                 <html lang="vi">
@@ -49,27 +69,18 @@ public final class EmailTemplate {
                 </td></tr>
                 <tr><td style="padding:30px 26px 28px;color:#ffede3;">
                 <h1 style="margin:0 0 18px;font-size:26px;line-height:1.25;color:#e1c194;">%1$s</h1>
-                <p style="margin:0 0 12px;font-size:16px;line-height:1.6;">Xin chào %3$s,</p>
-                <p style="margin:0 0 26px;font-size:16px;line-height:1.6;">%4$s</p>
-                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td align="center" bgcolor="#d6a079" style="background-color:#d6a079;border-radius:6px;">
-                <a href="%6$s" style="display:block;padding:15px;font-size:16px;line-height:1.25;font-weight:700;color:#301400;text-decoration:none;">%5$s</a>
+                %3$s
                 </td></tr>
-                </table>
-                <p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#d6a079;">%7$s</p>
-                %8$s
-                </td></tr>
-                <tr><td bgcolor="#171510" style="padding:18px 26px;background-color:#171510;border-top:1px solid #44362f;border-radius:0 0 8px 8px;font-size:13px;line-height:1.6;color:#b6afa3;">%9$s<br>Công ty TNHH COSMOS CINEMA</td></tr>
+                <tr><td bgcolor="#171510" style="padding:18px 26px;background-color:#171510;border-top:1px solid #44362f;border-radius:0 0 8px 8px;font-size:13px;line-height:1.6;color:#b6afa3;">%4$s<br>Công ty TNHH COSMOS CINEMA</td></tr>
                 </table>
                 </td></tr>
                 </table>
                 </body>
                 </html>
-                """.formatted(escape(title), LOGO_CONTENT_ID, escape(fullName), escape(message),
-                escape(buttonLabel), escape(link), escape(note), fallbackHtml, escape(disclaimer));
+                """.formatted(escape(title), LOGO_CONTENT_ID, contentHtml, escape(disclaimer));
     }
 
-    private static String escape(String value) {
+    static String escape(String value) {
         return HtmlUtils.htmlEscape(value, "UTF-8");
     }
 }

@@ -17,6 +17,11 @@ public class Room {
     @NotBlank @Size(max = 100)
     private String roomName = "";
 
+    /** The name of a room says what it shows. */
+    public static String formatOf(String roomName) {
+        return roomName.toUpperCase(java.util.Locale.ROOT).contains("IMAX") ? "IMAX" : "2D";
+    }
+
     @OneToMany(mappedBy = "room")
     private List<Seat> seats = new ArrayList<>();
     @OneToMany(mappedBy = "room")

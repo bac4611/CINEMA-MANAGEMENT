@@ -31,6 +31,7 @@ import com.cinema.management.repository.theater.projection.BookingScheduleData;
 import com.cinema.management.repository.theater.projection.MovieShowtimeData;
 import com.cinema.management.repository.theater.projection.SeatLayoutData;
 import com.cinema.management.repository.theater.projection.ShowtimeSelectionData;
+import com.cinema.management.util.Vietnam;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -372,6 +373,7 @@ public class DefaultBookingService implements BookingService {
         model.setShowtimeId(showtime.getShowtimeId()); model.setSelectedDate(showtime.getDate().toString());
         model.setSelectedTime(showtime.getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
         model.setCinemaFormat(presentationFormat(showtime)); model.setBookingExpiresAtUtc(hold.getExpiresAtUtc());
+        model.setRoomName(showtime.getRoom().getRoomName()); model.setShowDate(Vietnam.date(showtime.getDate()));
         model.setOccupiedSeats(List.of());
         model.setSelectedSeats(selected.stream().map(HeldSeatData::seatCode).toList());
         model.setSeatChoices(selected.stream().map(seat -> {
@@ -941,6 +943,7 @@ public class DefaultBookingService implements BookingService {
         seatHolds.deleteByBookingHoldId(hold.getBookingHoldId());
         comboHolds.deleteByBookingHoldId(hold.getBookingHoldId());
         seatsChanged(hold, true);
+        events.publishEvent(new BookingPaid(booking.getUser().getUserId(), booking.getBookingId()));
         return completion(Status.SUCCESS, booking.getBookingId(), null);
     }
 
@@ -998,6 +1001,8 @@ public class DefaultBookingService implements BookingService {
         model.setSelectedTime(hold.getShowtime().getStartTime().format(DateTimeFormatter.ofPattern("HH:mm")));
         model.setCinemaFormat(presentationFormat(hold.getShowtime()));
         model.setRoomName(hold.getShowtime().getRoom().getRoomName());
+        model.setShowDate(Vietnam.date(hold.getShowtime().getDate()));
+        model.setCustomerEmail(intent.getUser().getEmail());
         model.setSelectedSeats(heldSeats.stream().map(HeldSeatData::seatCode).sorted().toList());
         model.setConcessions(heldCombos.stream().map(value -> {
             ConcessionItemViewModel item = new ConcessionItemViewModel(); item.setId(value.comboId());
@@ -1163,7 +1168,7 @@ public class DefaultBookingService implements BookingService {
     }
 
     private String presentationFormat(String roomName) {
-        return roomName.toUpperCase(Locale.ROOT).contains("IMAX") ? "IMAX" : "2D";
+        return Room.formatOf(roomName);
     }
 
     private String serializeCombos(List<BookingComboHold> values) {

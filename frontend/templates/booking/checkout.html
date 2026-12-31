@@ -26,8 +26,9 @@
                     <div>
                         <h2 th:text="${b.movieTitle}"></h2>
                         <dl class="pay-facts">
-                            <div><dt>Ngày chiếu</dt><dd th:text="|${#strings.substring(b.selectedDate,8,10)}/${#strings.substring(b.selectedDate,5,7)}/${#strings.substring(b.selectedDate,0,4)}|"></dd></div>
+                            <div><dt>Ngày chiếu</dt><dd th:text="${b.showDate}"></dd></div>
                             <div><dt>Giờ chiếu</dt><dd th:text="${b.selectedTime}"></dd></div>
+                            <div><dt>Phòng</dt><dd th:text="${b.roomName}"></dd></div>
                             <div><dt>Định dạng</dt><dd th:text="${b.cinemaFormat}"></dd></div>
                             <div><dt>Ghế</dt><dd class="pay-seats"><span th:each="seat : ${b.selectedSeats}" th:text="${seat}"></span></dd></div>
                         </dl>
