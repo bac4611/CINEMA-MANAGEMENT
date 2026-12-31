@@ -6,6 +6,7 @@ import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.movie.Review;
 import com.cinema.management.model.viewmodel.home.MovieReviewFormViewModel;
 import com.cinema.management.service.home.HomeService;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -206,7 +207,7 @@ class MovieReviewRedisIntegrationTests {
     private Statistics stats() { var stats = emf.unwrap(SessionFactory.class).getStatistics(); stats.clear(); return stats; }
     private Movie movie(String name) {
         Movie movie = new Movie(); movie.setTitle(name); movie.setDuration((short) 100);
-        movie.setReleaseDate(LocalDate.now()); movie.setPosterUrl("/poster.jpg");
+        movie.setReleaseDate(Vietnam.today()); movie.setPosterUrl("/poster.jpg");
         movie.setTrailer("https://youtu.be/test"); em.persist(movie); return movie;
     }
     private Review review(Movie movie, User user, String content, String rating, String status, LocalDateTime at) {

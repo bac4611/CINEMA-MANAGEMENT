@@ -9,6 +9,7 @@ import com.cinema.management.model.entity.theater.*;
 import com.cinema.management.service.booking.BookingService;
 import com.cinema.management.service.home.HomeService;
 import com.cinema.management.service.staff.StaffService;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -82,12 +83,12 @@ class TheaterRedisIntegrationTests {
     void fixture() {
         clearStores(); // fail fast when the required test Redis is unavailable
         write = new TransactionTemplate(transactions);
-        date = LocalDate.now().plusDays(DAYS.incrementAndGet());
+        date = Vietnam.today().plusDays(DAYS.incrementAndGet());
         title = "Theater " + UUID.randomUUID();
         write.executeWithoutResult(status -> {
             Movie movie = new Movie(); movie.setTitle(title); movie.setDuration((short) 100);
             movie.setPosterUrl("/poster.jpg"); movie.setTrailer("https://youtu.be/test");
-            movie.setReleaseDate(LocalDate.now()); em.persist(movie); movieId = movie.getMovieId();
+            movie.setReleaseDate(Vietnam.today()); em.persist(movie); movieId = movie.getMovieId();
             Room room = new Room(); room.setRoomName("Hall " + UUID.randomUUID());
             em.persist(room); roomId = room.getRoomId();
             SeatTypePricing price = em.find(SeatTypePricing.class, "Regular");
@@ -155,18 +156,18 @@ class TheaterRedisIntegrationTests {
         write.executeWithoutResult(status -> {
             assertEquals(StaffService.Status.SUCCESS, staff.saveSchedule(form).status());
             assertNotNull(movieStore.get(movieKey()));
-            assertEquals(date.atTime(19, 0), schedules.getMovieSchedule(movieId, LocalDate.now(),
-                    LocalDate.now().plusDays(7)).getFirst().startTime());
+            assertEquals(date.atTime(19, 0), schedules.getMovieSchedule(movieId, Vietnam.today(),
+                    Vietnam.today().plusDays(7)).getFirst().startTime());
             status.setRollbackOnly();
         });
-        assertEquals(date.atTime(18, 0), schedules.getMovieSchedule(movieId, LocalDate.now(),
-                LocalDate.now().plusDays(7)).getFirst().startTime());
+        assertEquals(date.atTime(18, 0), schedules.getMovieSchedule(movieId, Vietnam.today(),
+                Vietnam.today().plusDays(7)).getFirst().startTime());
         form.getItems().getFirst().setRoomId(-1);
         assertEquals(StaffService.Status.INVALID, staff.saveSchedule(form).status());
         assertNotNull(movieStore.get(movieKey()));
         assertEquals(StaffService.Status.SUCCESS, staff.saveSchedule(scheduleForm("19:00")).status());
         assertNull(bookingStore.get(bookingKey()));
-        assertNull(bookingStore.get("all:" + LocalDate.now() + ":" + LocalDate.now().plusDays(13)));
+        assertNull(bookingStore.get("all:" + Vietnam.today() + ":" + Vietnam.today().plusDays(13)));
         assertNull(movieStore.get(movieKey()));
         assertEquals("19:00", home.getMovieDetails(movieId).orElseThrow().getShowtimes().getFirst().getTime());
     }
@@ -175,7 +176,7 @@ class TheaterRedisIntegrationTests {
     void movieEditsAndDeletesInvalidateBookingMetadataAndDetailSchedules() {
         warmSchedules();
         var form = new StaffMovieRequest(); form.setMovieId(movieId); form.setTitle(title + " edited");
-        form.setDuration((short) 100); form.setReleaseDate(LocalDate.now());
+        form.setDuration((short) 100); form.setReleaseDate(Vietnam.today());
         assertEquals(StaffService.Status.SUCCESS, staff.updateMovie(form).status());
         assertNull(bookingStore.get(bookingKey())); assertNull(movieStore.get(movieKey()));
         assertEquals(form.getTitle(), booking.getSchedule(movieId, date).getMovieFilterTitle());
@@ -221,7 +222,7 @@ class TheaterRedisIntegrationTests {
         while (shortStore.get(roomId) != null && System.nanoTime() < deadline) Thread.sleep(25);
         assertNull(shortStore.get(roomId));
         warmSchedules(); // second read must deserialize typed records including LocalDateTime
-        assertEquals(date, schedules.getMovieSchedule(movieId, LocalDate.now(), LocalDate.now().plusDays(7))
+        assertEquals(date, schedules.getMovieSchedule(movieId, Vietnam.today(), Vietnam.today().plusDays(7))
                 .getFirst().date());
         assertEquals(title, booking.getSchedule(movieId, date).getMovieFilterTitle());
     }
@@ -245,8 +246,8 @@ class TheaterRedisIntegrationTests {
         booking.getSchedule(movieId, date); booking.getSchedule(null, date);
         home.getMovieDetails(movieId).orElseThrow();
     }
-    private String bookingKey() { return movieId + ":" + LocalDate.now() + ":" + LocalDate.now().plusDays(13); }
-    private String movieKey() { return movieId + ":" + LocalDate.now() + ":" + LocalDate.now().plusDays(7); }
+    private String bookingKey() { return movieId + ":" + Vietnam.today() + ":" + Vietnam.today().plusDays(13); }
+    private String movieKey() { return movieId + ":" + Vietnam.today() + ":" + Vietnam.today().plusDays(7); }
     private Statistics stats() {
         var stats = emf.unwrap(SessionFactory.class).getStatistics(); stats.clear(); return stats;
     }

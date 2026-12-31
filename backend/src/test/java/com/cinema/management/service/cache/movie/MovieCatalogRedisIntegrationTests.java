@@ -8,6 +8,7 @@ import com.cinema.management.model.viewmodel.home.MovieReviewFormViewModel;
 import com.cinema.management.model.viewmodel.home.MovieViewModel;
 import com.cinema.management.service.home.HomeService;
 import com.cinema.management.service.staff.StaffService;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -76,7 +77,7 @@ class MovieCatalogRedisIntegrationTests {
         movieId = write.execute(status -> {
             Movie movie = new Movie();
             movie.setTitle(title); movie.setDuration((short) 100);
-            movie.setReleaseDate(LocalDate.now()); movie.setPosterUrl("/poster.jpg");
+            movie.setReleaseDate(Vietnam.today()); movie.setPosterUrl("/poster.jpg");
             movie.setTrailer("https://youtu.be/test");
             em.persist(movie);
             return movie.getMovieId();
@@ -189,6 +190,6 @@ class MovieCatalogRedisIntegrationTests {
 
     private StaffMovieRequest form(String name) {
         var form = new StaffMovieRequest(); form.setTitle(name); form.setDuration((short) 100);
-        form.setReleaseDate(LocalDate.now()); return form;
+        form.setReleaseDate(Vietnam.today()); return form;
     }
 }

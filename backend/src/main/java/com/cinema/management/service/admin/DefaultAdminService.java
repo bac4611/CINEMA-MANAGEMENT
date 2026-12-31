@@ -10,6 +10,7 @@ import com.cinema.management.repository.booking.TicketRepository;
 import com.cinema.management.repository.payment.PaymentRepository;
 import com.cinema.management.repository.payment.projection.HourlyRevenue;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
+import com.cinema.management.util.Vietnam;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -50,8 +51,8 @@ public class DefaultAdminService implements AdminService {
     @Transactional(readOnly = true)
     public AdminAnalyticsViewModel getAnalytics(String month, Integer movieId) {
         YearMonth selectedMonth = parseMonth(month);
-        LocalDateTime from = selectedMonth == null ? EARLIEST_PAYMENT : selectedMonth.atDay(1).atStartOfDay();
-        LocalDateTime until = selectedMonth == null ? LATEST_PAYMENT : selectedMonth.plusMonths(1).atDay(1).atStartOfDay();
+        LocalDateTime from = selectedMonth == null ? EARLIEST_PAYMENT : Vietnam.recorded(selectedMonth.atDay(1).atStartOfDay());
+        LocalDateTime until = selectedMonth == null ? LATEST_PAYMENT : Vietnam.recorded(selectedMonth.plusMonths(1).atDay(1).atStartOfDay());
 
         Map<YearMonth, BigDecimal> timeline = revenueByMonth(movieId);
         // Every month with sales can be chosen, also those in which the chosen movie sold nothing.
@@ -196,7 +197,7 @@ public class DefaultAdminService implements AdminService {
 
     private Map<YearMonth, BigDecimal> revenueByMonth(Integer movieId) {
         return payments.findHourlyRevenue(movieId).stream().collect(Collectors.groupingBy(
-                hour -> YearMonth.from(hour.firstPayment()), TreeMap::new,
+                hour -> YearMonth.from(Vietnam.of(hour.firstPayment())), TreeMap::new,
                 Collectors.reducing(BigDecimal.ZERO, HourlyRevenue::revenue, BigDecimal::add)));
     }
 
@@ -220,7 +221,7 @@ public class DefaultAdminService implements AdminService {
     }
 
     private static boolean isValidDateOfBirth(LocalDate dateOfBirth) {
-        return dateOfBirth == null || (!dateOfBirth.isAfter(LocalDate.now().minusYears(16))
+        return dateOfBirth == null || (!dateOfBirth.isAfter(Vietnam.today().minusYears(16))
                 && !dateOfBirth.isBefore(EARLIEST_DATE_OF_BIRTH));
     }
 

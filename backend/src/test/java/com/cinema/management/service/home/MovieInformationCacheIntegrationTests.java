@@ -7,6 +7,7 @@ import com.cinema.management.model.entity.movie.Review;
 import com.cinema.management.model.entity.theater.Room;
 import com.cinema.management.model.entity.theater.Showtime;
 import com.cinema.management.service.staff.StaffService;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -55,7 +56,7 @@ class MovieInformationCacheIntegrationTests {
             Movie movie = new Movie();
             movie.setTitle(title); movie.setDuration((short) 120);
             movie.setPosterUrl("/poster.jpg"); movie.setTrailer("https://youtu.be/test\n[COSMOS_FORMATS:2D,IMAX]");
-            movie.setReleaseDate(LocalDate.now()); em.persist(movie);
+            movie.setReleaseDate(Vietnam.today()); em.persist(movie);
             return movie.getMovieId();
         });
     }
@@ -87,7 +88,7 @@ class MovieInformationCacheIntegrationTests {
             review.setStatus("Visible"); review.setCreatedAt(java.time.LocalDateTime.now()); em.persist(review);
             Room room = new Room(); room.setRoomName("Fresh hall"); em.persist(room);
             Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room);
-            show.setDate(LocalDate.now().plusDays(1)); show.setStartTime(show.getDate().atTime(15, 0));
+            show.setDate(Vietnam.today().plusDays(1)); show.setStartTime(show.getDate().atTime(15, 0));
             show.setEndTime(show.getStartTime().plusHours(2)); show.setBasePrice(new BigDecimal("65000")); em.persist(show);
         });
         var stats = resetStatistics();
@@ -185,7 +186,7 @@ class MovieInformationCacheIntegrationTests {
         var form = new StaffMovieRequest(); form.setMovieId(movieId); form.setTitle(title);
         form.setDuration((short) 120); form.setPosterUrl("/poster.jpg");
         form.setTrailer("https://youtu.be/test"); form.setAvailableFormats(List.of("2D", "IMAX"));
-        form.setReleaseDate(LocalDate.now()); return form;
+        form.setReleaseDate(Vietnam.today()); return form;
     }
 
     private Statistics resetStatistics() {

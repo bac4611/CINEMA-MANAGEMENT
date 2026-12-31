@@ -2,6 +2,7 @@ package com.cinema.management.service.home;
 
 import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.movie.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -142,7 +143,7 @@ class HomeMovieBatchQueryIntegrationTests {
         movie.setDuration((short) 120);
         movie.setPosterUrl("/poster.jpg");
         movie.setTrailer("https://youtu.be/test");
-        movie.setReleaseDate(LocalDate.now());
+        movie.setReleaseDate(Vietnam.today());
         entityManager.persist(movie);
         return movie;
     }

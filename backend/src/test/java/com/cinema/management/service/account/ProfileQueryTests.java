@@ -4,6 +4,7 @@ import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.theater.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,7 @@ class ProfileQueryTests {
             for (int b = 1; b <= 6; b++) {
                 Movie movie = new Movie(); movie.setTitle("Movie " + b); movie.setDuration((short) 90);
                 movie.setPosterUrl("/p.png"); movie.setTrailer("#"); em.persist(movie);
-                LocalDateTime start = LocalDate.now().plusDays(b).atTime(18, 0);
+                LocalDateTime start = Vietnam.today().plusDays(b).atTime(18, 0);
                 Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room); show.setDate(start.toLocalDate());
                 show.setStartTime(start); show.setEndTime(start.plusHours(2)); show.setBasePrice(BigDecimal.TEN); em.persist(show);
                 Booking booking = booking(customer, b, "Confirmed");

@@ -10,6 +10,7 @@ import com.cinema.management.model.entity.theater.*;
 import com.cinema.management.repository.booking.BookingHoldRepository;
 import com.cinema.management.service.booking.BookingService.Status;
 import com.cinema.management.service.payment.UnmatchedPaymentService;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,7 +64,7 @@ class PaymentRecoveryTests {
         SeatTypePricing vip = new SeatTypePricing(); vip.setSeatType("VIP"); vip.setMultiplier(new BigDecimal("1.50")); em.persist(vip);
         for (int i = 1; i <= 3; i++) seats.add(seat(room, "A" + i));
         combo = new Combo(); combo.setComboName("Combo"); combo.setComboPrice(new BigDecimal("30000")); combo.setQuantity(10); em.persist(combo);
-        showtime = showtime(room, LocalDate.now().plusDays(1).atTime(18, 0));
+        showtime = showtime(room, Vietnam.today().plusDays(1).atTime(18, 0));
     }
 
     @Test

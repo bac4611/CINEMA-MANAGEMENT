@@ -136,7 +136,7 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public BookingSchedulePageViewModel getSchedule(Integer movieId, LocalDate date) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = Vietnam.today();
         LocalDate selectedDate = date == null ? today : date;
         List<BookingScheduleData> rows = scheduleRows(movieId, today);
         if (movieId != null && rows.isEmpty()) {
@@ -190,7 +190,7 @@ public class DefaultBookingService implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public List<ShowtimeAvailability> getAvailability(Integer movieId) {
-        List<BookingScheduleData> showing = scheduleRows(movieId, LocalDate.now()).stream()
+        List<BookingScheduleData> showing = scheduleRows(movieId, Vietnam.today()).stream()
                 .filter(row -> row.showtimeId() != null).toList();
         if (showing.isEmpty()) return List.of();
         // Room sizes come from the cache under the same key as the page; only the seats taken are read each time.
@@ -207,7 +207,7 @@ public class DefaultBookingService implements BookingService {
     }
 
     private List<BookingScheduleData> scheduleRows(Integer movieId, LocalDate today) {
-        return scheduleCache.getBookingSchedule(movieId, today, today.plusDays(13), LocalDateTime.now());
+        return scheduleCache.getBookingSchedule(movieId, today, today.plusDays(13), Vietnam.now());
     }
 
     // The booking steps below use the default isolation level: each locks the hold (or all holds of the customer)
@@ -250,12 +250,12 @@ public class DefaultBookingService implements BookingService {
         }
         BookingViewModel model = movieView(movie);
         model.setBookingExpiresAtUtc(current.getExpiresAtUtc());
-        List<ShowtimeChoiceViewModel> choices = showtimes.findUpcoming(movieId, LocalDateTime.now()).stream()
+        List<ShowtimeChoiceViewModel> choices = showtimes.findUpcoming(movieId, Vietnam.now()).stream()
                 .map(this::showtimeChoice).toList();
         model.setShowtimeChoices(choices);
         model.setAvailableFormats(choices.stream().map(ShowtimeChoiceViewModel::getFormat).distinct().sorted().toList());
         model.setAvailableDates(choices.stream().map(ShowtimeChoiceViewModel::getDate).distinct().toList());
-        String today = LocalDate.now().toString();
+        String today = Vietnam.today().toString();
         model.setSelectedDate(model.getAvailableDates().contains(today) ? today
                 : model.getAvailableDates().stream().findFirst().orElse(""));
         model.setAvailableTimes(choices.stream().filter(item -> item.getDate().equals(model.getSelectedDate()))
@@ -274,7 +274,7 @@ public class DefaultBookingService implements BookingService {
         }
         ShowtimeSelectionData showtime = showtimes.findSelectionData(request.getShowtimeId()).orElse(null);
         if (showtime == null || showtime.movieId() != request.getMovieId()
-                || !showtime.startTime().isAfter(LocalDateTime.now())) {
+                || !showtime.startTime().isAfter(Vietnam.now())) {
             return selection(Status.INVALID, currentHoldId, request, null, "Suất chiếu không tồn tại hoặc đã bắt đầu.");
         }
         BookingHold hold = currentHoldId == null ? null : holds.findByIdForUpdate(currentHoldId).orElse(null);

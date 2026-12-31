@@ -9,6 +9,7 @@ import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.movie.*;
 import com.cinema.management.repository.movie.projection.*;
 import com.cinema.management.repository.theater.ShowtimeRepository;
+import com.cinema.management.util.Vietnam;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -112,7 +113,7 @@ class DefaultHomeServiceTests {
 
     @Test
     void homeCardsBatchGenresAndRatingsWithoutLoadingDetailRelationships() {
-        when(movies.findAllCardData()).thenReturn(List.of(card(9, "Movie", LocalDate.now())));
+        when(movies.findAllCardData()).thenReturn(List.of(card(9, "Movie", Vietnam.today())));
         when(genres.findNamesByMovieIds(List.of(9))).thenReturn(List.of(
                 new MovieGenreName(9, "Drama"), new MovieGenreName(9, "Action")));
         when(reviews.findRatingTotalsByMovieIds(List.of(9), "Visible")).thenReturn(
@@ -142,7 +143,7 @@ class DefaultHomeServiceTests {
 
     @Test
     void catalogPreservesDateBoundariesOrderingAndFourDistinctFeaturedMovies() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = Vietnam.today();
         var cards = List.of(card(1, "beta", today), card(2, "Alpha", today.minusDays(1)),
                 card(3, "Zulu", today.plusDays(1)), card(4, "gamma", today.plusDays(1)),
                 card(5, "Aardvark", today.plusDays(2)), card(6, "Undated", null));
@@ -166,7 +167,7 @@ class DefaultHomeServiceTests {
 
     @Test
     void catalogKeepsFeaturedFallbackWhenNoMoviesAreNowShowing() {
-        when(movies.findAllCardData()).thenReturn(List.of(card(1, "Zulu", LocalDate.now().plusDays(1)),
+        when(movies.findAllCardData()).thenReturn(List.of(card(1, "Zulu", Vietnam.today().plusDays(1)),
                 card(2, "Alpha", null)));
 
         var catalog = service.getMovieCatalog();
@@ -191,7 +192,7 @@ class DefaultHomeServiceTests {
     @Test
     void largeCatalogSplitsInListsAndKeepsMetadataFromTheLastBatch() {
         when(movies.findAllCardData()).thenReturn(IntStream.rangeClosed(1, 1001)
-                .mapToObj(id -> card(id, "Movie " + id, LocalDate.now())).toList());
+                .mapToObj(id -> card(id, "Movie " + id, Vietnam.today())).toList());
         when(genres.findNamesByMovieIds(List.of(1001))).thenReturn(List.of(new MovieGenreName(1001, "Drama")));
         when(reviews.findRatingTotalsByMovieIds(List.of(1001), "Visible")).thenReturn(
                 List.of(new MovieRatingTotals(1001, new BigDecimal("5.00"), 1L)));
@@ -221,7 +222,7 @@ class DefaultHomeServiceTests {
         assertEquals("Director", result.getMovieDirector());
         assertEquals("Actor", result.getMovieCast());
         verify(movies).findDetailsById(9);
-        LocalDate today = LocalDate.now();
+        LocalDate today = Vietnam.today();
         verify(showtimes).findMovieSchedule(9, today, today.plusDays(7));
         verify(reviews).findRatingTotalsByMovieIds(List.of(9), "Visible");
         verifyNoInteractions(genres);

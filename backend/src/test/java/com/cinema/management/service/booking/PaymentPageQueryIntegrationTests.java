@@ -5,6 +5,7 @@ import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.payment.PaymentIntent;
 import com.cinema.management.model.entity.theater.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -160,7 +161,7 @@ class PaymentPageQueryIntegrationTests {
         Movie movie = new Movie(); movie.setTitle("Payment movie"); movie.setPosterUrl("/poster.jpg");
         movie.setTrailer("https://youtu.be/test"); em.persist(movie);
         Room room = new Room(); room.setRoomName("IMAX Hall"); em.persist(room);
-        Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room); show.setDate(LocalDate.now().plusDays(1));
+        Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room); show.setDate(Vietnam.today().plusDays(1));
         show.setStartTime(show.getDate().atTime(18,0)); show.setEndTime(show.getStartTime().plusHours(2));
         show.setBasePrice(new BigDecimal("90000")); em.persist(show);
         SeatTypePricing pricing = new SeatTypePricing(); pricing.setSeatType("Regular"); em.persist(pricing);

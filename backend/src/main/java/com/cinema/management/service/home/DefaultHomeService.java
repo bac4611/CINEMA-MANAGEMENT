@@ -9,6 +9,7 @@ import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import com.cinema.management.service.cache.movie.MovieReviewCache;
 import com.cinema.management.repository.movie.projection.PublicReviewData;
 import com.cinema.management.service.cache.theater.ShowtimeCache;
+import com.cinema.management.util.Vietnam;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,7 +56,7 @@ public class DefaultHomeService implements HomeService {
     @Override
     @Transactional(readOnly = true)
     public MovieCatalog getMovieCatalog() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = Vietnam.today();
         List<MovieViewModel> all = loadMovieCards();
         List<MovieViewModel> shuffled = new ArrayList<>(all);
         Collections.shuffle(shuffled);
@@ -218,7 +219,7 @@ public class DefaultHomeService implements HomeService {
         model.setGenre(movie.genre());
         model.setMovieDirector(movie.director());
         model.setMovieCast(movie.cast());
-        LocalDate today = LocalDate.now();
+        LocalDate today = Vietnam.today();
         model.setShowtimes(showtimes.getMovieSchedule(movie.movieId(), today, today.plusDays(7))
                 .stream().map(showtime -> {
                     ShowtimeChoiceViewModel choice = new ShowtimeChoiceViewModel();

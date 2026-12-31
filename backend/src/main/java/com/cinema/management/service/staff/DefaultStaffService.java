@@ -22,6 +22,7 @@ import com.cinema.management.service.home.MovieInformationCache;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import com.cinema.management.service.cache.theater.ShowtimeCache;
 import com.cinema.management.service.cache.chatbot.ChatbotDataCache;
+import com.cinema.management.util.Vietnam;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -103,7 +104,7 @@ public class DefaultStaffService implements StaffService {
         Room room = rooms.findById(roomId).orElse(null);
         if (room == null) return Optional.empty();
         List<Showtime> roomShowtimes = showtimes.findByRoomRoomIdAndDateOrderByStartTime(roomId,
-                date == null ? LocalDate.now() : date);
+                date == null ? Vietnam.today() : date);
         if (showtimeId != null && roomShowtimes.stream().noneMatch(item -> item.getShowtimeId().equals(showtimeId))) {
             throw new IllegalArgumentException("Suất chiếu không thuộc phòng đã chọn.");
         }
@@ -231,9 +232,9 @@ public class DefaultStaffService implements StaffService {
         ConcessionsViewModel result = new ConcessionsViewModel();
         result.setItems(combos.findAll().stream().sorted(Comparator.comparing(Combo::getComboName)).toList());
         result.setForm(form == null ? new Combo() : form);
-        YearMonth month = YearMonth.now();
+        YearMonth month = YearMonth.from(Vietnam.today());
         List<Payment> monthly = payments.findAll().stream().filter(payment -> "Success".equals(payment.getStatus())
-                && payment.getPaymentDate() != null && YearMonth.from(payment.getPaymentDate()).equals(month)).toList();
+                && payment.getPaymentDate() != null && YearMonth.from(Vietnam.of(payment.getPaymentDate())).equals(month)).toList();
         BigDecimal revenue = monthly.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         result.setMonthlyRevenue(revenue); result.setTotalTransactions(monthly.size());
         result.setAverageOrderValue(monthly.isEmpty() ? BigDecimal.ZERO
@@ -348,7 +349,7 @@ public class DefaultStaffService implements StaffService {
                 : text(form.getTrailerUrl()) ? cleanTrailer(form.getTrailerUrl()) : DEFAULT_TRAILER;
         movie.setTrailer(storedTrailer(trailer, form.getAvailableFormats()));
         movie.setReleaseDate(form.getReleaseDate() == null
-                ? (movie.getReleaseDate() == null ? LocalDate.now() : movie.getReleaseDate()) : form.getReleaseDate());
+                ? (movie.getReleaseDate() == null ? Vietnam.today() : movie.getReleaseDate()) : form.getReleaseDate());
         movie.setAgeRating(text(form.getAgeRating()) ? form.getAgeRating().trim() : "T13");
         movie.setLanguage(resolveLanguage(form.getLanguage())); movie.setCountry(resolveCountry(form.getCountry()));
     }
@@ -370,7 +371,7 @@ public class DefaultStaffService implements StaffService {
         return source.stream().collect(Collectors.groupingBy(ticket -> ticket.getBooking().getBookingId())).values().stream().map(group -> {
             Booking booking = group.get(0).getBooking(); ScreeningRoomStateViewModel.Reservation value = new ScreeningRoomStateViewModel.Reservation();
             value.setBookingId(booking.getBookingId()); value.setCustomerName(booking.getUser().getFullName());
-            value.setCustomerEmail(booking.getUser().getEmail()); value.setBookingDate(booking.getBookingDate());
+            value.setCustomerEmail(booking.getUser().getEmail()); value.setBookingDate(Vietnam.of(booking.getBookingDate()));
             value.setStatus(booking.getStatus()); value.setSeatCodes(group.stream().map(item -> item.getSeat().getSeatCode()).sorted().toList());
             value.setTicketCount(group.size()); value.setTotalAmount(booking.getTotalAmount()); return value;
         }).sorted(Comparator.comparing(ScreeningRoomStateViewModel.Reservation::getBookingDate).reversed()).toList();

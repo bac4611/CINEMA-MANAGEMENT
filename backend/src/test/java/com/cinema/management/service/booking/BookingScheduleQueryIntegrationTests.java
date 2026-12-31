@@ -4,6 +4,7 @@ import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.*;
 import com.cinema.management.model.entity.theater.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -52,8 +53,8 @@ class BookingScheduleQueryIntegrationTests {
         for (int i = 0; i < extras; i++) {
             Movie movie = movie("Extra " + i);
             Room room = room("Extra Hall " + i, 2);
-            showtime(movie, room, LocalDate.now().plusDays(2), 12);
-            showtime(movie, room, LocalDate.now().plusDays(3), 12);
+            showtime(movie, room, Vietnam.today().plusDays(2), 12);
+            showtime(movie, room, Vietnam.today().plusDays(3), 12);
         }
         Statistics stats = reset();
         var schedule = service.getSchedule(null, null);
@@ -71,12 +72,12 @@ class BookingScheduleQueryIntegrationTests {
     @Test
     void preservesWindowMetadataPricesFormatsAndAvailabilityRules() {
         Fixture f = fixture();
-        LocalDate selected = LocalDate.now().plusDays(5);
+        LocalDate selected = Vietnam.today().plusDays(5);
         Statistics stats = reset();
         var schedule = service.getSchedule(null, selected);
         assertEquals(selected, schedule.getSelectedDate());
         assertEquals(14, schedule.getDateOptions().size());
-        assertEquals(LocalDate.now().plusDays(13), schedule.getDateOptions().getLast().getDate());
+        assertEquals(Vietnam.today().plusDays(13), schedule.getDateOptions().getLast().getDate());
         assertEquals(List.of("Alpha", "Zulu"), schedule.getMovies().stream().map(m -> m.getTitle()).toList());
         var alpha = schedule.getMovies().getFirst();
         assertEquals(f.movie.getMovieId(), alpha.getMovieId());
@@ -164,13 +165,13 @@ class BookingScheduleQueryIntegrationTests {
             em.persist(link);
         }
         Room room = room("Standard", 30);
-        Showtime first = showtime(movie, room, LocalDate.now().plusDays(1), 18);
-        showtime(movie, room, LocalDate.now().plusDays(2), 22);
-        showtime(movie, room("IMAX", 0), LocalDate.now().plusDays(13), 22);
-        showtime(movie, room, LocalDate.now().minusDays(1), 18);
-        showtime(movie, room, LocalDate.now().plusDays(14), 18);
-        if (LocalTime.now().isAfter(LocalTime.of(0, 1))) showtime(movie, room, LocalDate.now(), 0);
-        Movie zulu = movie("Zulu"); showtime(zulu, room("Small", 2), LocalDate.now().plusDays(2), 18);
+        Showtime first = showtime(movie, room, Vietnam.today().plusDays(1), 18);
+        showtime(movie, room, Vietnam.today().plusDays(2), 22);
+        showtime(movie, room("IMAX", 0), Vietnam.today().plusDays(13), 22);
+        showtime(movie, room, Vietnam.today().minusDays(1), 18);
+        showtime(movie, room, Vietnam.today().plusDays(14), 18);
+        if (Vietnam.now().toLocalTime().isAfter(LocalTime.of(0, 1))) showtime(movie, room, Vietnam.today(), 0);
+        Movie zulu = movie("Zulu"); showtime(zulu, room("Small", 2), Vietnam.today().plusDays(2), 18);
         User user = new User(); user.setFullName("Schedule tester"); user.setEmail("schedule@example.com"); em.persist(user);
         Booking booking = new Booking(); booking.setUser(user); booking.setBookingDate(LocalDateTime.now()); em.persist(booking);
         List<Seat> seats = em.createQuery("select s from Seat s where s.room=:room order by s.seatId", Seat.class)

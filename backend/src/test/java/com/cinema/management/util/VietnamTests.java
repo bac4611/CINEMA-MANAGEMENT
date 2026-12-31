@@ -32,6 +32,29 @@ class VietnamTests {
     }
 
     @Test
+    void convertsRecordedMomentsBothWays() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+        LocalDateTime midnight = LocalDateTime.of(2027, 1, 1, 0, 0), recorded = LocalDateTime.of(2026, 12, 31, 17, 0);
+        assertEquals(midnight, Vietnam.of(recorded));
+        assertEquals(recorded, Vietnam.recorded(midnight));
+        assertEquals("01/01/2027 00:00", Vietnam.utcMoment(recorded));
+        assertEquals("01/01/2027 00:00", Vietnam.moment(recorded.toInstant(java.time.ZoneOffset.UTC)));
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+        assertEquals(midnight, Vietnam.of(midnight));
+        assertEquals("01/01/2027 00:00", Vietnam.utcMoment(recorded));
+    }
+
+    @Test
+    void theCurrentTimeDoesNotDependOnTheServer() {
+        for (String zone : java.util.List.of("UTC", "Pacific/Honolulu", "Pacific/Kiritimati")) {
+            TimeZone.setDefault(TimeZone.getTimeZone(zone));
+            var expected = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDateTime();
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    java.time.Duration.between(expected, Vietnam.now()).abs().toSeconds() < 5, zone);
+        }
+    }
+
+    @Test
     void writesAmountsWithDots() {
         assertEquals("1.215.000 ₫", Vietnam.money(new BigDecimal("1215000.00")));
         assertEquals("0 ₫", Vietnam.money(BigDecimal.ZERO));

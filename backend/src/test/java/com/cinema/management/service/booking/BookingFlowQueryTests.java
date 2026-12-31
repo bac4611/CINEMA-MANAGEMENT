@@ -6,6 +6,7 @@ import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.theater.*;
 import com.cinema.management.service.booking.BookingService.Status;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -59,15 +60,15 @@ class BookingFlowQueryTests {
             Combo combo = new Combo(); combo.setComboName("Combo " + i); combo.setComboPrice(new BigDecimal("30000"));
             combo.setQuantity(10); em.persist(combo); combos.add(combo);
         }
-        showtime = showtime(room, LocalDate.now().plusDays(1).atTime(18, 0));
+        showtime = showtime(room, Vietnam.today().plusDays(1).atTime(18, 0));
     }
 
     @Test
     void showtimePageReadsOnlyUpcomingShowtimesInOneQuery() {
-        for (int day = 1; day <= 20; day++) showtime(room, LocalDate.now().minusDays(day).atTime(18, 0));
+        for (int day = 1; day <= 20; day++) showtime(room, Vietnam.today().minusDays(day).atTime(18, 0));
         for (int day = 2; day <= 6; day++) {
             Room other = new Room(); other.setRoomName("IMAX " + day); em.persist(other);
-            showtime(other, LocalDate.now().plusDays(day).atTime(9, 0));
+            showtime(other, Vietnam.today().plusDays(day).atTime(9, 0));
         }
         reset();
         var page = service.prepareShowtime(customer.getUserId(), movie.getMovieId(), null);
@@ -225,7 +226,7 @@ class BookingFlowQueryTests {
     }
 
     private long webhookStatements(int seatCount, int hour) {
-        showtime = showtime(room, LocalDate.now().plusDays(2).atTime(10 + hour, 0));
+        showtime = showtime(room, Vietnam.today().plusDays(2).atTime(10 + hour, 0));
         UUID hold = hold(customer, 600);
         for (int i = 0; i < seatCount; i++) assertEquals(Status.SUCCESS, service.updateSeat(hold, seats.get(i).getSeatId(), true).status());
         reset();

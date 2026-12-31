@@ -8,6 +8,7 @@ import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.booking.TicketRepository;
 import com.cinema.management.repository.payment.PaymentRepository;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
+import com.cinema.management.util.Vietnam;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -57,7 +58,7 @@ class DefaultAdminServiceTests {
         create.setEmail(" STAFF@EXAMPLE.COM ");
         create.setPhoneNumber("0901234567");
         create.setPassword("Password!1");
-        create.setDateOfBirth(LocalDate.now().minusYears(15));
+        create.setDateOfBirth(Vietnam.today().minusYears(15));
         assertEquals(AdminService.OperationStatus.INVALID_DATE_OF_BIRTH,
                 service.createStaff(create).status());
         verify(users, never()).saveAndFlush(any());

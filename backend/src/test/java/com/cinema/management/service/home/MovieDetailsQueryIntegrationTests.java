@@ -4,6 +4,7 @@ import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.movie.*;
 import com.cinema.management.model.entity.theater.Room;
 import com.cinema.management.model.entity.theater.Showtime;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -44,7 +45,7 @@ class MovieDetailsQueryIntegrationTests {
     void detailQueryCountRemainsSixWithBoundedReviewPages(int extraRows) {
         Movie movie = fixture();
         for (int i = 0; i < extraRows; i++) {
-            addShowtime(movie, "Room " + i, LocalDate.now().plusDays(i % 7), 12, i);
+            addShowtime(movie, "Room " + i, Vietnam.today().plusDays(i % 7), 12, i);
             addReview(movie, addUser("Reviewer " + i, "reviewer" + i + "@example.com"),
                     "4.00", "Visible", null, LocalDateTime.now().plusMinutes(i));
         }
@@ -93,7 +94,7 @@ class MovieDetailsQueryIntegrationTests {
 
         // Preserve all times on today, including an earlier time: the existing UI
         // filters by calendar day, not whether the screening has started.
-        assertEquals(List.of(LocalDate.now().toString(), LocalDate.now().plusDays(6).toString()),
+        assertEquals(List.of(Vietnam.today().toString(), Vietnam.today().plusDays(6).toString()),
                 details.getShowtimes().stream().map(show -> show.getDate()).toList());
         assertEquals(List.of("00:15", "22:00"), details.getShowtimes().stream().map(show -> show.getTime()).toList());
         assertEquals(List.of("2D", "IMAX 2D"), details.getShowtimes().stream().map(show -> show.getFormat()).toList());
@@ -186,7 +187,7 @@ class MovieDetailsQueryIntegrationTests {
                 entityManager.persist(link);
             }
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = Vietnam.today();
         addShowtime(movie, "Standard Hall", today, 0, 15);
         addShowtime(movie, "IMAX Hall", today.plusDays(6), 22, 0);
         addShowtime(movie, "Yesterday Hall", today.minusDays(1), 13, 0);
@@ -207,7 +208,7 @@ class MovieDetailsQueryIntegrationTests {
     private Movie addMovie(String title) {
         Movie movie = new Movie(); movie.setTitle(title); movie.setDuration((short) 120);
         movie.setPosterUrl("/poster.jpg"); movie.setSynopsis("Synopsis"); movie.setAgeRating("T16");
-        movie.setTrailer("https://youtu.be/test\n[COSMOS_FORMATS:2D,IMAX]"); movie.setReleaseDate(LocalDate.now());
+        movie.setTrailer("https://youtu.be/test\n[COSMOS_FORMATS:2D,IMAX]"); movie.setReleaseDate(Vietnam.today());
         entityManager.persist(movie);
         return movie;
     }

@@ -6,6 +6,7 @@ import com.cinema.management.service.account.AccountService;
 import com.cinema.management.service.authentication.GoogleAuthService;
 import com.cinema.management.service.booking.BookingFixture;
 import com.cinema.management.service.booking.BookingSession.PendingBookingSelection;
+import com.cinema.management.util.Vietnam;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -124,7 +125,7 @@ class SelectionAfterSignInTests {
         var full = f.select(f.other);
         for (int seat = 0; seat < 4; seat++) f.service.updateSeat(full, f.seat(seat), true);
         assertRefused(f.movie.getMovieId(), f.showtime.getShowtimeId(), "hết ghế");
-        Showtime started = f.showtime(f.movie, f.showtime.getRoom(), LocalDateTime.now().minusMinutes(5));
+        Showtime started = f.showtime(f.movie, f.showtime.getRoom(), Vietnam.now().minusMinutes(5));
         assertRefused(f.movie.getMovieId(), started.getShowtimeId(), "đã bắt đầu");
         assertRefused(f.movie.getMovieId(), Integer.MAX_VALUE, "không tồn tại");
         assertRefused(f.otherMovie.getMovieId(), f.laterShowtime.getShowtimeId(), "không tồn tại");

@@ -6,6 +6,7 @@ import com.cinema.management.model.dto.response.ChatbotResponse;
 import com.cinema.management.service.cache.chatbot.ChatbotDataCache;
 import com.cinema.management.service.cache.chatbot.ChatbotDataCache.MovieSnapshot;
 import com.cinema.management.service.recommendation.GenreRecommendationService;
+import com.cinema.management.util.Vietnam;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +28,7 @@ public class DefaultChatbotService implements ChatbotService {
 
     @Autowired
     public DefaultChatbotService(ChatbotDataCache data, GenreRecommendationService genres) {
-        this(data, genres, Clock.systemDefaultZone());
+        this(data, genres, Clock.system(Vietnam.ZONE));
     }
 
     DefaultChatbotService(ChatbotDataCache data, GenreRecommendationService genres, Clock clock) {

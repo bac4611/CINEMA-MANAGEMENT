@@ -1,5 +1,7 @@
 package com.cinema.management.model.viewmodel.booking;
 
+import com.cinema.management.util.Vietnam;
+
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -24,7 +26,7 @@ public class BookingViewModel {
     private int durationMinutes = 166;
     private String posterUrl = "";
     private String genre = "";
-    private String selectedDate = LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_DATE);
+    private String selectedDate = Vietnam.today().plusDays(1).format(DateTimeFormatter.ISO_DATE);
     private String selectedTime = "";
     private String cinemaFormat = "";
     private String roomName = "";

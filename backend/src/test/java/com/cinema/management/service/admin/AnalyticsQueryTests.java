@@ -8,6 +8,7 @@ import com.cinema.management.model.entity.payment.Payment;
 import com.cinema.management.model.entity.payment.PaymentMethod;
 import com.cinema.management.model.entity.theater.*;
 import com.cinema.management.model.viewmodel.admin.AdminAnalyticsViewModel;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -56,7 +57,7 @@ class AnalyticsQueryTests {
     void addsUpPaidBookingsByMonthAndMovie() {
         booking("Confirmed", List.of(cosmos, cosmos), paid("2026-01-15T10:00", "100.00"));
         booking("Confirmed", List.of(other), paid("2026-01-15T10:30", "40.00"));
-        // The first and last minutes of a month belong to that month of the application.
+        // The first and last minutes of a month in Vietnam, although the server may be in another time zone.
         booking("Confirmed", List.of(cosmos), paid("2026-02-01T00:00", "200.00"));
         booking("Confirmed", List.of(cosmos), paid("2026-02-28T23:59", "50.00"));
         booking("Confirmed", List.of(other), paid("2026-03-01T00:00", "7.00"));
@@ -148,7 +149,7 @@ class AnalyticsQueryTests {
         }
         for (Paid paid : payments) {
             Payment payment = new Payment(); payment.setBooking(booking); payment.setPaymentMethod(method);
-            payment.setStatus(paid.status()); payment.setPaymentDate(LocalDateTime.parse(paid.date()));
+            payment.setStatus(paid.status()); payment.setPaymentDate(Vietnam.recorded(LocalDateTime.parse(paid.date())));
             payment.setAmount(new BigDecimal(paid.amount())); em.persist(payment);
         }
     }

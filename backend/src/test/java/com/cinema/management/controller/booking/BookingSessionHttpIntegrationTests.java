@@ -2,6 +2,7 @@ package com.cinema.management.controller.booking;
 
 import com.cinema.management.model.viewmodel.booking.*;
 import com.cinema.management.service.booking.BookingService;
+import com.cinema.management.util.Vietnam;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,14 +29,14 @@ class BookingSessionHttpIntegrationTests {
     @BeforeEach
     void largeSchedule() {
         var page = new BookingSchedulePageViewModel();
-        page.setToday(LocalDate.now()); page.setSelectedDate(LocalDate.now());
+        page.setToday(Vietnam.today()); page.setSelectedDate(Vietnam.today());
         List<BookingScheduleMovieViewModel> movies = new ArrayList<>();
         for (int i = 1; i <= 30; i++) {
             var movie = new BookingScheduleMovieViewModel();
             movie.setMovieId(i); movie.setTitle("Large schedule movie " + i); movie.setPosterUrl("/poster.jpg");
             movie.setGenres("Action"); movie.setFormats(List.of("2D PHỤ ĐỀ"));
             var show = new BookingScheduleShowtimeViewModel();
-            show.setShowtimeId(i); show.setMovieId(i); show.setDate(LocalDate.now().toString());
+            show.setShowtimeId(i); show.setMovieId(i); show.setDate(Vietnam.today().toString());
             show.setTime("22:00"); show.setFormat("2D PHỤ ĐỀ");
             movie.setShowtimes(List.of(show)); movies.add(movie);
         }

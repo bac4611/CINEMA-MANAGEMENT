@@ -6,6 +6,7 @@ import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.theater.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -56,7 +57,7 @@ public final class BookingFixture {
             String code = "A" + i;
             seats.add(save(() -> { Seat s = new Seat(); s.setRoom(room); s.setSeatCode(code); s.setSeatType("VIP"); return s; }));
         }
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(18, 0);
+        LocalDateTime start = Vietnam.today().plusDays(1).atTime(18, 0);
         showtime = showtime(movie, room, start);
         laterShowtime = showtime(movie, room, start.plusHours(3));
     }

@@ -6,6 +6,7 @@ import com.cinema.management.model.entity.movie.*;
 import com.cinema.management.model.entity.theater.*;
 import com.cinema.management.service.chatbot.ChatbotService;
 import com.cinema.management.service.staff.StaffService;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -68,7 +69,7 @@ class ChatbotRedisIntegrationTests {
     void fixture() {
         movies.evict("all"); showtimes.evict("all"); // fail fast if the test Redis is unavailable
         write = new TransactionTemplate(transactions);
-        date = LocalDate.now().plusDays(1);
+        date = Vietnam.today().plusDays(1);
         write.executeWithoutResult(status -> {
             for (String entity : List.of("Showtime", "MovieGenre", "MovieCast", "MovieDirector", "Movie", "Genre", "Room"))
                 em.createQuery("delete from " + entity).executeUpdate();
@@ -190,7 +191,7 @@ class ChatbotRedisIntegrationTests {
     private Movie addMovie(String title, Genre genre, Room room, boolean withShowtime) {
         Movie movie = new Movie(); movie.setTitle(title); movie.setDuration((short) 100); movie.setAgeRating("T13");
         movie.setSynopsis("Trận chiến bảo vệ công lý"); movie.setTrailer("https://youtu.be/test");
-        movie.setPosterUrl("/poster.jpg"); movie.setReleaseDate(LocalDate.now()); em.persist(movie);
+        movie.setPosterUrl("/poster.jpg"); movie.setReleaseDate(Vietnam.today()); em.persist(movie);
         MovieGenre link = new MovieGenre(); link.setMovieId(movie.getMovieId()); link.setGenreId(genre.getGenreId()); em.persist(link);
         if (withShowtime) {
             Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room); show.setDate(date);
@@ -202,7 +203,7 @@ class ChatbotRedisIntegrationTests {
     private StaffMovieRequest movieForm(int id, String title) {
         var form = new StaffMovieRequest(); form.setMovieId(id); form.setTitle(title);
         form.setDuration((short) 100); form.setAgeRating("T13"); form.setGenre("Hành động");
-        form.setSynopsis("Trận chiến bảo vệ công lý"); form.setReleaseDate(LocalDate.now()); return form;
+        form.setSynopsis("Trận chiến bảo vệ công lý"); form.setReleaseDate(Vietnam.today()); return form;
     }
     private SaveScheduleRequest scheduleForm(String time) {
         var item = new SaveScheduleItemRequest(); item.setShowtimeId(showtimeId); item.setMovieId(movieId);

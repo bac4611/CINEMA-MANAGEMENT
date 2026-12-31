@@ -37,7 +37,7 @@
                     <dl th:replace="~{:: facts(${item})}"></dl>
                     <div>
                         <div th:text="${item.resolutionNote}">Đã hoàn tiền</div>
-                        <div class="pay-muted" th:text="|${item.resolvedBy.fullName}, ${#temporals.format(item.resolvedAtUtc, 'HH:mm dd/MM/yyyy')}|"></div>
+                        <div class="pay-muted" th:text="|${item.resolvedBy.fullName}, ${T(com.cinema.management.util.Vietnam).moment(item.resolvedAtUtc)}|"></div>
                     </div>
                 </li>
             </ul>
@@ -49,7 +49,7 @@
     <div th:fragment="summary(item)">
         <strong class="pay-amount" th:text="|${#numbers.formatDecimal(item.amount, 0, 'POINT', 0, 'COMMA')} ₫|">0 ₫</strong>
         <span class="pay-reason" th:text="${item.reason.label}">Sai số tiền</span>
-        <div class="pay-muted" th:text="${#temporals.format(item.receivedAtUtc, 'HH:mm dd/MM/yyyy')}"></div>
+        <div class="pay-muted" th:text="${T(com.cinema.management.util.Vietnam).moment(item.receivedAtUtc)}"></div>
     </div>
     <dl class="pay-facts" th:fragment="facts(item)" th:with="order=${item.paymentIntent}">
         <th:block th:if="${order != null}">

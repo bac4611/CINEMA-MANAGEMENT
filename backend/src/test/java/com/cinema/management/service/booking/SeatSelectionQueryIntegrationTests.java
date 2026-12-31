@@ -4,6 +4,7 @@ import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.theater.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -485,7 +486,7 @@ class SeatSelectionQueryIntegrationTests {
 
     private Showtime showtime(Movie movie, Room room) {
         Showtime showtime = new Showtime(); showtime.setMovie(movie); showtime.setRoom(room);
-        showtime.setDate(LocalDate.now().plusDays(1)); showtime.setStartTime(showtime.getDate().atTime(18, 0));
+        showtime.setDate(Vietnam.today().plusDays(1)); showtime.setStartTime(showtime.getDate().atTime(18, 0));
         showtime.setEndTime(showtime.getStartTime().plusHours(2)); showtime.setBasePrice(new BigDecimal("65000"));
         em.persist(showtime); return showtime;
     }

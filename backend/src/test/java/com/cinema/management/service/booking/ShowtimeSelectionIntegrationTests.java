@@ -5,6 +5,7 @@ import com.cinema.management.model.entity.account.User;
 import com.cinema.management.model.entity.booking.*;
 import com.cinema.management.model.entity.movie.Movie;
 import com.cinema.management.model.entity.theater.*;
+import com.cinema.management.util.Vietnam;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -163,7 +164,7 @@ class ShowtimeSelectionIntegrationTests {
     void invalidMissingPastOrWrongMovieShowtimesCannotMutateTheHold() {
         Fixture f = fixture();
         Showtime past = showtime(f.movie, f.show.getRoom(), 10);
-        past.setDate(LocalDate.now().minusDays(1)); past.setStartTime(past.getDate().atTime(10, 0));
+        past.setDate(Vietnam.today().minusDays(1)); past.setStartTime(past.getDate().atTime(10, 0));
         past.setEndTime(past.getStartTime().plusHours(2)); reset();
         SelectShowtimeRequest wrongMovie = request(f.movie, f.show); wrongMovie.setMovieId(Integer.MAX_VALUE);
         SelectShowtimeRequest missing = request(f.movie, f.show); missing.setShowtimeId(Integer.MAX_VALUE);
@@ -220,7 +221,7 @@ class ShowtimeSelectionIntegrationTests {
     }
 
     private Showtime showtime(Movie movie, Room room, int hour) {
-        Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room); show.setDate(LocalDate.now().plusDays(1));
+        Showtime show = new Showtime(); show.setMovie(movie); show.setRoom(room); show.setDate(Vietnam.today().plusDays(1));
         show.setStartTime(show.getDate().atTime(hour, 0)); show.setEndTime(show.getStartTime().plusHours(2));
         show.setBasePrice(new BigDecimal("65000")); em.persist(show); return show;
     }
