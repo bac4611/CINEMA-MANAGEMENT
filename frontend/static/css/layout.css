@@ -53,11 +53,6 @@ header {
   z-index: 1030;
 }
 
-.custom-navbar {
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-}
-
 .custom-navbar .container-fluid {
   min-height: 78px;
 }
@@ -126,8 +121,6 @@ header {
 
 @media (max-width: 767px) {
     .custom-navbar {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
         background: #151311;
     }
     .custom-navbar .container-fluid { gap: 0.5rem; }

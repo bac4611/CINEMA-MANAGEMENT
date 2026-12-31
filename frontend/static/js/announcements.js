@@ -9,7 +9,9 @@
         get(area, key) { try { return JSON.parse(area.getItem(key)); } catch (error) { return null; } },
         set(area, key, value) { try { area.setItem(key, JSON.stringify(value)); } catch (error) { /* Private mode. */ } }
     };
-    let items = [];
+    // Safari and Firefox read a drawn filter for the backdrop but do not show it: there the glass stays without a lens.
+    const canBend = navigator.userAgentData?.brands.some(({brand}) => brand === 'Chromium') ?? false;
+    let items = [], lens = '';
     const lastRead = () => Number(store.get(localStorage, READ)) || 0;
 
     const newest = () => Math.max(0, ...items.map(item => item.id));
@@ -44,9 +46,46 @@
         }));
     }
 
+    /** Bends what is behind the edge of the panel like thick glass: red moves a point sideways, green up and down. */
+    function bend() {
+        const width = panel.offsetWidth, height = panel.offsetHeight, size = `${width}x${height}`;
+        if (!canBend || panel.hidden || size === lens) return;
+        const corner = 26, rim = 30, canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        // How far a point is outside the rounded panel; negative inside.
+        const distance = (x, y) => {
+            const right = Math.abs(x - width / 2) - width / 2 + corner, below = Math.abs(y - height / 2) - height / 2 + corner;
+            return Math.hypot(Math.max(right, 0), Math.max(below, 0)) + Math.min(Math.max(right, below), 0) - corner;
+        };
+        const map = context.createImageData(width, height);
+        for (let row = 0; row < height; row++) {
+            for (let column = 0; column < width; column++) {
+                const x = column + .5, y = row + .5, at = (row * width + column) * 4;
+                const strength = Math.max(0, 1 + distance(x, y) / rim) ** 2;
+                let red = 128, green = 128;
+                if (strength > 0) {
+                    const across = distance(x + 1, y) - distance(x - 1, y), down = distance(x, y + 1) - distance(x, y - 1);
+                    const length = Math.hypot(across, down) || 1;
+                    red -= 127 * strength * across / length;
+                    green -= 127 * strength * down / length;
+                }
+                map.data.set([red, green, 128, 255], at);
+            }
+        }
+        context.putImageData(map, 0, 0);
+        document.getElementById('cosmos-bell-lens')?.closest('svg').remove();
+        root.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="cosmos-bell-lens" x="0" y="0" width="${width}" height="${height}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${canvas.toDataURL()}" x="0" y="0" width="${width}" height="${height}" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="90" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
+        lens = size;
+        panel.classList.add('has-lens');
+    }
+
     function toggle(open) {
         panel.hidden = !open;
         button.setAttribute('aria-expanded', String(open));
+        bend();
     }
 
     async function load() {
@@ -68,8 +107,10 @@
     root.querySelector('[data-bell-read]').addEventListener('click', () => {
         store.set(localStorage, READ, Math.max(lastRead(), newest()));
         render();
+        bend();
         button.focus();
     });
+    window.addEventListener('resize', bend);
     document.addEventListener('click', event => { if (!root.contains(event.target)) toggle(false); });
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || panel.hidden) return;
