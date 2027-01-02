@@ -7,6 +7,11 @@
 
     async function update() {
         request?.abort();
+        // The server would only answer that something is missing.
+        if (!form.elements.title.value.trim() || !form.elements.body.value.trim()) {
+            frame.srcdoc = '<body style="margin:40px;color:#b5a69b;font:22px/1.6 Arial">Nhập tiêu đề và nội dung để xem trước email.</body>';
+            return;
+        }
         const current = request = new AbortController();
         const fields = new URLSearchParams(new FormData(form));
         fields.delete('recipientIds'); // Can be long and changes nothing in the email.
@@ -15,7 +20,7 @@
                 method: 'POST', body: fields, signal: current.signal
             });
             if (response.ok) frame.srcdoc = await response.text();
-            else if (response.status === 422) frame.srcdoc = '<body style="margin:40px;color:#b5a69b;font:22px/1.6 Arial">Nhập tiêu đề và nội dung để xem trước email.</body>';
+            else if (response.status === 422) frame.srcdoc = '<body style="margin:40px;color:#b5a69b;font:22px/1.6 Arial">Có ô chưa đúng. Sửa xong sẽ xem trước được email.</body>';
         } catch (error) { /* Replaced by a newer one, or offline: keep the last preview. */ }
     }
 

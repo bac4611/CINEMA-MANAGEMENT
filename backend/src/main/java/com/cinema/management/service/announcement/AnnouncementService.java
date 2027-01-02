@@ -8,7 +8,7 @@ import com.cinema.management.model.entity.announcement.Announcement.Status;
 import com.cinema.management.repository.account.UserRepository;
 import com.cinema.management.repository.announcement.*;
 import com.cinema.management.repository.announcement.AnnouncementRecipientRepository.Account;
-import com.cinema.management.repository.announcement.AnnouncementRecipientRepository.StatusCount;
+import com.cinema.management.repository.announcement.AnnouncementRepository.Draft;
 import com.cinema.management.service.cache.movie.MovieCatalogCache;
 import com.cinema.management.service.email.AnnouncementEmail;
 import com.cinema.management.service.email.EmailSender;
@@ -16,7 +16,9 @@ import com.cinema.management.util.Vietnam;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
 import java.time.*;
@@ -45,6 +47,8 @@ public class AnnouncementService {
     public record Review(int id, String title, boolean event, boolean onWeb, boolean byEmail, long recipients,
                          long unconfirmed, long saturated, String sendAt) { }
     public record MovieOption(int id, String title) { }
+    /** What the page shows: the form of an announcement or, before it is sent, its review. Both can be missing. */
+    public record View(AnnouncementRequest form, Review review, List<HistoryItem> history) { }
 
     private final AnnouncementRepository announcements;
     private final AnnouncementRecipientRepository recipients;
@@ -54,12 +58,14 @@ public class AnnouncementService {
     private final AnnouncementTables tables;
     private final MarketingConsentService consents;
     private final EmailSender emails;
+    private final TransactionTemplate transaction;
     private final String baseUrl;
     private final String phone;
 
     public AnnouncementService(AnnouncementRepository announcements, AnnouncementRecipientRepository recipients,
                                UserRepository users, MovieCatalogCache movies, AnnouncementBoard board,
                                AnnouncementTables tables, MarketingConsentService consents, EmailSender emails,
+                               PlatformTransactionManager transactions,
                                @Value("${cinema.public-base-url:http://localhost:8080}") String baseUrl,
                                @Value("${cinema.contact.phone:}") String phone) {
         this.announcements = announcements;
@@ -70,6 +76,7 @@ public class AnnouncementService {
         this.tables = tables;
         this.consents = consents;
         this.emails = emails;
+        this.transaction = new TransactionTemplate(transactions);
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.phone = phone;
     }
@@ -85,21 +92,19 @@ public class AnnouncementService {
     @Transactional(readOnly = true)
     public List<Account> customers() { return isAvailable() ? recipients.findCustomers() : List.of(); }
 
+    /** Everything for one page in one transaction. */
+    @Transactional(readOnly = true)
+    public View view(Integer id, boolean reviewing) {
+        Review review = id != null && reviewing ? review(id).orElse(null) : null;
+        return new View(id != null && review == null ? load(id).orElse(null) : null, review, history());
+    }
+
     @Transactional(readOnly = true)
     public List<HistoryItem> history() {
-        List<Announcement> latest = announcements.findAllByOrderByAnnouncementIdDesc(HISTORY);
-        if (latest.isEmpty()) return List.of();
-        Map<Integer, Map<String, Long>> counts = recipients.countByStatus(latest.stream().map(Announcement::getAnnouncementId).toList())
-                .stream().collect(Collectors.groupingBy(StatusCount::announcementId,
-                        Collectors.toMap(StatusCount::status, StatusCount::count)));
-        return latest.stream().map(item -> {
-            Map<String, Long> own = counts.getOrDefault(item.getAnnouncementId(), Map.of());
-            Instant time = item.getPublishedAtUtc() != null ? item.getPublishedAtUtc()
-                    : item.getSendAtUtc() != null ? item.getSendAtUtc() : item.getCreatedAtUtc();
-            return new HistoryItem(item.getAnnouncementId(), item.getTitle(), item.getKind() == Kind.EVENT, Vietnam.moment(time),
-                    item.isOnWeb(), item.isByEmail(), own.values().stream().mapToLong(Long::longValue).sum(),
-                    own.getOrDefault("SENT", 0L), own.getOrDefault("FAILED", 0L), own.getOrDefault("SKIPPED", 0L), item.getStatus());
-        }).toList();
+        return announcements.findProgress(HISTORY).stream().map(item -> new HistoryItem(item.id(), item.title(),
+                item.kind() == Kind.EVENT, Vietnam.moment(item.publishedAtUtc() != null ? item.publishedAtUtc()
+                        : item.sendAtUtc() != null ? item.sendAtUtc() : item.createdAtUtc()),
+                item.onWeb(), item.byEmail(), item.total(), item.sent(), item.failed(), item.skipped(), item.status())).toList();
     }
 
     /** The form for a draft or, for an announcement that was sent before, for a new one with the same text. */
@@ -125,12 +130,17 @@ public class AnnouncementService {
         });
     }
 
-    @Transactional
     public int save(AnnouncementRequest form, int adminId) {
+        String link = linkPath(form.getLink()); // Inside the writing transaction the films would not come from the cache.
+        return Objects.requireNonNull(transaction.execute(status -> save(form, link, adminId)));
+    }
+
+    private int save(AnnouncementRequest form, String link, int adminId) {
         Announcement value = form.getId() == null ? new Announcement() : announcements.findById(form.getId())
                 .filter(found -> found.getStatus() == Status.DRAFT)
                 .orElseThrow(() -> new InvalidAnnouncement("Thông báo này đã được gửi nên không sửa được nữa."));
-        fill(value, form);
+        boolean hadRecipients = value.getAudience() == Audience.SELECTED;
+        fill(value, form, link);
         List<Integer> chosen = value.isByEmail() && value.getAudience() == Audience.SELECTED ? chosen(form) : List.of();
         Instant now = Instant.now();
         if (value.getCreatedAtUtc() == null) {
@@ -138,7 +148,7 @@ public class AnnouncementService {
             value.setCreatedBy(users.getReferenceById(adminId));
         }
         int id = announcements.save(value).getAnnouncementId();
-        recipients.clear(id);
+        if (hadRecipients) recipients.clear(id);
         for (int from = 0; from < chosen.size(); from += AT_ONCE) {
             recipients.select(id, chosen.subList(from, Math.min(chosen.size(), from + AT_ONCE)), now);
         }
@@ -166,7 +176,7 @@ public class AnnouncementService {
     /** The email as this admin would receive it, without saving anything. */
     public AnnouncementEmail preview(AnnouncementRequest form, String fullName) {
         var value = new Announcement();
-        fill(value, form);
+        fill(value, form, linkPath(form.getLink()));
         return email(value, fullName, baseUrl + "/email/unsubscribe");
     }
 
@@ -178,21 +188,23 @@ public class AnnouncementService {
     @Transactional(readOnly = true)
     public Optional<Review> review(int id) {
         Instant now = Instant.now();
-        return announcements.findById(id).filter(value -> value.getStatus() == Status.DRAFT)
-                .map(value -> new Review(id, value.getTitle(), value.getKind() == Kind.EVENT, value.isOnWeb(), value.isByEmail(),
-                        value.isByEmail() ? recipients.countEligible(id) : 0, value.isByEmail() ? recipients.countUnconfirmed(id) : 0,
-                        value.isByEmail() && value.getKind() == Kind.EVENT ? recipients.countSaturated(id, time(value, now).minus(Duration.ofDays(1)),
-                                ADVERTISING_PER_PERSON) : 0,
-                        value.getSendAtUtc() == null || !value.getSendAtUtc().isAfter(now) ? null
-                                : Vietnam.moment(value.getSendAtUtc())));
+        return announcements.findDraft(id).map(draft -> {
+            Announcement value = draft.announcement();
+            boolean event = value.getKind() == Kind.EVENT, byEmail = value.isByEmail();
+            return new Review(id, value.getTitle(), event, value.isOnWeb(), byEmail,
+                    byEmail ? draft.recipients() : 0, byEmail ? draft.unconfirmed() : 0,
+                    byEmail && event ? recipients.countSaturated(id, time(value, now).minus(Duration.ofDays(1)), ADVERTISING_PER_PERSON) : 0,
+                    value.getSendAtUtc() == null || !value.getSendAtUtc().isAfter(now) ? null : Vietnam.moment(value.getSendAtUtc()));
+        });
     }
 
     /** Hands a draft over to the mailer. Pressing the button twice sends it once. */
     @Transactional
     public void send(int id) {
-        Announcement value = announcements.findById(id).filter(found -> found.getStatus() == Status.DRAFT)
+        Draft draft = announcements.findDraft(id)
                 .orElseThrow(() -> new InvalidAnnouncement("Thông báo này đã được gửi hoặc không còn tồn tại."));
-        if (value.isByEmail() && recipients.countEligible(id) == 0) throw nobody();
+        Announcement value = draft.announcement();
+        if (value.isByEmail() && draft.recipients() == 0) throw nobody();
         Instant now = Instant.now();
         Instant time = time(value, now);
         if (value.isByEmail() && value.getKind() == Kind.EVENT && announcements.countAdvertising(id,
@@ -200,11 +212,7 @@ public class AnnouncementService {
             throw new InvalidAnnouncement("Đã có " + ADVERTISING_PER_DAY
                     + " email sự kiện trong 24 giờ quanh thời điểm này. Hãy chọn ngày khác.");
         }
-        value.setSendAtUtc(time);
-        announcements.saveAndFlush(value);
-        if (announcements.changeStatus(id, List.of(Status.DRAFT), Status.SCHEDULED) == 0) {
-            throw new InvalidAnnouncement("Thông báo này đã được gửi.");
-        }
+        if (announcements.schedule(id, time) == 0) throw new InvalidAnnouncement("Thông báo này đã được gửi.");
     }
 
     private static Instant time(Announcement value, Instant now) {
@@ -231,7 +239,7 @@ public class AnnouncementService {
         return AnnouncementEmail.of(value, fullName, baseUrl, unsubscribeUrl, phone);
     }
 
-    private void fill(Announcement value, AnnouncementRequest form) {
+    private void fill(Announcement value, AnnouncementRequest form, String link) {
         String title = form.getTitle() == null ? "" : form.getTitle().strip().replaceAll("\\s+", " ");
         String body = form.getBody() == null ? "" : form.getBody().strip().replace("\r\n", "\n");
         String image = form.getImageUrl() == null ? "" : form.getImageUrl().strip();
@@ -258,7 +266,7 @@ public class AnnouncementService {
         value.setTitle(title);
         value.setBody(body);
         value.setImageUrl(image.isEmpty() ? null : image);
-        value.setLinkPath(linkPath(form.getLink()));
+        value.setLinkPath(link);
         value.setOnWeb(form.isOnWeb());
         value.setWebUntil(form.isOnWeb() ? form.getWebUntil() : null);
         value.setByEmail(form.isByEmail());

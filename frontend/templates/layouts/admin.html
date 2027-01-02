@@ -4,13 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:replace="${title}">Cosmos Cinema Admin</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;600;700&amp;family=Manrope:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>tailwind.config={theme:{extend:{colors:{background:'#131313','on-surface':'#e5e2e1','on-surface-variant':'#d5c3b8',primary:'#f4bb92','primary-container':'#8b5e3c','on-primary-container':'#ffe3d1','surface-container':'#201f1f','surface-container-low':'#1c1b1b','surface-container-lowest':'#0e0e0e','surface-container-high':'#2a2a2a','surface-variant':'#353534','outline-variant':'#51443c',outline:'#9e8e84',tertiary:'#f0bd8b',secondary:'#efbc98',error:'#ffb4ab'},fontFamily:{sans:['Manrope','sans-serif'],display:['Archivo Narrow','sans-serif'],mono:['JetBrains Mono','monospace']}}}};</script>
+  <!--/* Only the icons that the admin pages use, in alphabetical order: the whole font is larger than 1 MB. */-->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&amp;icon_names=analytics,badge,campaign,confirmation_number,edit,home,monitoring,notifications,payments,person,person_add,receipt_long,settings&amp;display=block" rel="stylesheet">
   <style>
     body{background:#131313;color:#e5e2e1;font-family:Manrope,sans-serif}.font-display-lg{font-family:'Archivo Narrow',sans-serif}.cinematic-glow{box-shadow:inset 0 1px rgba(255,255,255,.1)}.cinematic-input{background:transparent;border:0;border-bottom:1px solid #51443c;transition:.2s}.cinematic-input:focus{outline:0;border-bottom:2px solid #f4bb92;background:#353534}.auth-field-error{color:#ffb4ab;font-size:.78rem}.admin-modal[hidden]{display:none}.admin-sticky-header{position:sticky;top:0;z-index:40;padding:.75rem 0;background:rgba(19,19,19,.96);border-bottom:1px solid rgba(81,68,60,.45);backdrop-filter:blur(12px)}
   </style>
+  <!--/* Built from the classes in the templates, see frontend/tailwind/admin.config.js. */-->
+  <link rel="stylesheet" th:href="@{/css/admin.css}">
 </head>
 <body class="h-screen overflow-hidden bg-background text-on-surface">
 <div class="flex min-h-screen overflow-hidden">

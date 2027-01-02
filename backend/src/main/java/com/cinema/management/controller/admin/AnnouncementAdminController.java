@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Controller
 @RequestMapping("/admin/announcements")
@@ -39,17 +40,17 @@ public class AnnouncementAdminController {
     @GetMapping
     public String page(@RequestParam(required = false) Integer id, @RequestParam(defaultValue = "false") boolean review,
                        Model model) {
-        if (announcements.isAvailable() && id != null) {
-            model.addAttribute("form", announcements.load(id).orElseGet(AnnouncementRequest::new));
-            if (review) announcements.review(id).ifPresent(value -> model.addAttribute("review", value));
-        }
-        return show(model);
+        if (!announcements.isAvailable()) return show(model);
+        var view = announcements.view(id, review);
+        if (view.form() != null) model.addAttribute("form", view.form());
+        if (view.review() != null) model.addAttribute("review", view.review());
+        return show(model, view.history());
     }
 
     /** Only asked for when the admin wants to send emails. */
     @GetMapping("/customers")
     @ResponseBody
-    public java.util.List<Account> customers() { return announcements.customers(); }
+    public List<Account> customers() { return announcements.customers(); }
 
     @PostMapping("/save")
     public String save(@ModelAttribute("form") AnnouncementRequest form, BindingResult errors, @RequestParam String action,
@@ -133,11 +134,16 @@ public class AnnouncementAdminController {
     }
 
     private String show(Model model) {
+        return show(model, announcements.isAvailable() ? announcements.history() : List.of());
+    }
+
+    private String show(Model model, List<AnnouncementService.HistoryItem> history) {
         boolean available = announcements.isAvailable();
         model.addAttribute("available", available);
         if (!model.containsAttribute("form")) model.addAttribute("form", new AnnouncementRequest());
-        model.addAttribute("movies", available ? announcements.movies() : java.util.List.of());
-        model.addAttribute("history", available ? announcements.history() : java.util.List.of());
+        // The review shows no form.
+        model.addAttribute("movies", available && !model.containsAttribute("review") ? announcements.movies() : List.of());
+        model.addAttribute("history", history);
         return "admin/announcements";
     }
 

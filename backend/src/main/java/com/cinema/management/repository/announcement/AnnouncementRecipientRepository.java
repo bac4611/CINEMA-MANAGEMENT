@@ -26,13 +26,6 @@ public interface AnnouncementRecipientRepository extends JpaRepository<Announcem
     /** One line of the list in which the admin chooses the recipients. */
     record Account(Integer id, String name, String email, boolean active, boolean confirmed,
                    boolean refused, boolean buyer, boolean google) { }
-    record StatusCount(Integer announcementId, String status, long count) { }
-
-    @Query("select count(u) " + ELIGIBLE)
-    long countEligible(@Param("id") int id);
-
-    @Query("select count(u) " + ELIGIBLE + " and u.emailConfirmed = false")
-    long countUnconfirmed(@Param("id") int id);
 
     /** Recipients who already have as many advertising emails since then as the law allows for one day. */
     @Query("select count(u) " + ELIGIBLE + """
@@ -116,10 +109,4 @@ public interface AnnouncementRecipientRepository extends JpaRepository<Announcem
     @Query("select count(r) from AnnouncementRecipient r where r.status = 'SENT' and r.updatedAtUtc >= :since")
     long countSentSince(@Param("since") Instant since);
 
-    @Query("""
-            select new com.cinema.management.repository.announcement.AnnouncementRecipientRepository$StatusCount(
-                r.announcementId, r.status, count(r))
-            from AnnouncementRecipient r where r.announcementId in :ids group by r.announcementId, r.status
-            """)
-    List<StatusCount> countByStatus(@Param("ids") Collection<Integer> ids);
 }

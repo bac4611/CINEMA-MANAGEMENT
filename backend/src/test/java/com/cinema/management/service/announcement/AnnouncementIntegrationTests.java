@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:announcements;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
         "cinema.public-base-url=https://cinema.example", "cinema.contact.phone=0900 000 000",
         "cinema.announcements.emails-per-minute=4", "cinema.announcements.emails-per-day=6",
-        "security.jwt.key=12345678901234567890123456789012"
+        "security.jwt.key=12345678901234567890123456789012", "spring.jpa.properties.hibernate.generate_statistics=true"
 })
 @DirtiesContext
 class AnnouncementIntegrationTests {
@@ -488,6 +488,31 @@ class AnnouncementIntegrationTests {
         AnnouncementRequest later = form(Kind.EVENT); later.setSendAt(Vietnam.now().plusDays(2));
         assertEquals(0, service.review(service.save(later, admin.getUserId())).orElseThrow().saturated());
         assertDoesNotThrow(() -> service.send(next), "Only a warning");
+    }
+
+    /** The live database is a long round trip away. */
+    @Test
+    void thePagesNeedFewQueries() throws Exception {
+        User one = customer("one"), two = customer("two");
+        publish(form(Kind.EVENT));
+        mailer.run();
+        int id = service.save(chosen(Kind.EVENT, one, two), admin.getUserId());
+        var session = session(admin);
+        // Tests keep no films; on the website they come from the cache.
+        assertEquals(List.of(2L, 2L), queries(asAdmin(session, get("/admin/announcements"))), "The list with all numbers, the films");
+        assertEquals(List.of(1L, 1L), queries(asAdmin(session, get("/admin/announcements/customers"))));
+        assertEquals(List.of(3L, 1L), queries(asAdmin(session, get("/admin/announcements").param("id", "" + id).param("review", "true"))),
+                "The draft with its recipients, those with three emails, the list");
+        assertEquals(List.of(3L, 1L), queries(asAdmin(session, post("/admin/announcements/send").param("id", "" + id))),
+                "The draft, the events of the day, the new status");
+    }
+
+    /** Statements and transactions; each of both is at least one round trip. */
+    private List<Long> queries(MockHttpServletRequestBuilder request) throws Exception {
+        var statistics = em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.clear();
+        mvc.perform(request).andExpect(status().is(lessThan(400)));
+        return List.of(statistics.getPrepareStatementCount(), statistics.getTransactionCount());
     }
 
     private AnnouncementRequest form(Kind kind) {
